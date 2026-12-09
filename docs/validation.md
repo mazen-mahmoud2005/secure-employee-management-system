@@ -28,7 +28,7 @@ database. SQL assertions confirmed that authenticated clients could neither
 write employee or department rows nor invoke the role function, and that the
 service role could invoke it. Those changes were rolled back.
 
-The production build and 18 local HTTP smoke checks passed. The smoke run used
+The production build and 20 local HTTP smoke checks passed. The smoke run used
 a loopback Supabase placeholder and covered public URLs, anonymous API rejection,
 protected redirects, API cache headers, and a browser security header.
 See [HTTP evidence](evidence/local-http-smoke.txt), [unit evidence](evidence/local-unit-tests.txt),

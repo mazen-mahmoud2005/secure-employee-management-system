@@ -97,7 +97,6 @@ minute once the hardening migration is applied.
 Use the existing Supabase project, verify the hosting plans, configure the email
 site URL and templates, apply verified migrations in order, and configure
 scanner secrets. Deploy only after the required security and functional tests
-pass, then run a lightweight smoke test. The review branch has a bounded
-100-record employee list, with sorting, filtering and pagination within the
-returned data. It still requires server-side paging for larger organizations,
-a scanner service, authenticated integration evidence, and production sign-off.
+pass, then run a lightweight smoke test. The employee workspace uses server-side name search, department filtering,
+name sorting, and ten-record pages. Scanner provisioning, authenticated
+integration evidence, and production sign-off remain open.

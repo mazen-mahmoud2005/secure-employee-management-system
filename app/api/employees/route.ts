@@ -1,11 +1,93 @@
-import {readJson, RequestError} from '../../../lib/request';
-import {privileged} from '../../../lib/privileged';
-import {NextResponse as N} from 'next/server';import {z} from 'zod';import {supabase} from '../../../lib/supabase';import {encryptSalary} from '../../../lib/crypto';
-const schema=z.object({full_name:z.string().trim().min(1).max(100),position:z.string().trim().min(1).max(100),department_id:z.string().uuid().nullable(),salary:z.number().finite().min(0).max(10000000).optional(),user_id:z.string().uuid().nullable().optional()}).strict();
-async function context(){const s=await supabase();const {data:{user}}=await s.auth.getUser();if(!user)return null;const {data:p}=await s.from('profiles').select('role').eq('user_id',user.id).single();return {s,admin:p?.role==='admin'}}
-const fail=(status:number)=>N.json({error:'Request could not be completed'},{status});
-export async function GET(){const c=await context();if(!c)return fail(401);const {data,error}=await c.s.from('employees').select('id,full_name,position,department_id,user_id').order('full_name').limit(100);return error?fail(500):N.json(data)}
-export async function POST(req:Request){return mutate(req,'POST')}
-export async function PATCH(req:Request){return mutate(req,'PATCH')}
-export async function DELETE(req:Request){return mutate(req,'DELETE')}
-async function mutate(req:Request,method:string){try{const c=await context();if(!c)return fail(401);if(!c.admin)return fail(403);if(req.headers.get('origin')!==new URL(req.url).origin)return fail(403);const input=z.record(z.string(), z.unknown()).safeParse(await readJson(req));if(!input.success)return fail(400);const body=input.data;const db=privileged();const id=z.string().uuid().safeParse(body.id);if(method==='DELETE'){if(!id.success)return fail(400);const {error,data}=await db.from('employees').delete().eq('id',id.data).select('id').maybeSingle();return error?fail(503):data?N.json({ok:true}):fail(404)}const {id:unused,...fields}=body;void unused;const p=schema.safeParse(fields);if(!p.success)return fail(400);const {salary,...rest}=p.data;if(method==='POST'&&salary===undefined)return fail(400);const record={...rest,...(salary===undefined?{}:{salary_ciphertext:encryptSalary(salary)})};if(method==='PATCH'&&!id.success)return fail(400);const result=method==='POST'?await db.from('employees').insert(record):await db.from('employees').update(record).eq('id',id.data!).select('id').maybeSingle();if(method==='PATCH'&&!result.error&&!result.data)return fail(404);return result.error?fail(['23503','23505'].includes(result.error.code)?409:503):N.json({ok:true},{status:method==='POST'?201:200})}catch(error){return fail(error instanceof RequestError?error.status:503)}}
+import { NextResponse } from 'next/server';
+import { z } from 'zod';
+import { encryptSalary } from '../../../lib/crypto';
+import { identity, privileged } from '../../../lib/privileged';
+import { readJson, RequestError } from '../../../lib/request';
+
+const fields = z.strictObject({
+  full_name: z.string().trim().min(1).max(100),
+  position: z.string().trim().min(1).max(100),
+  department_id: z.uuid().nullable(),
+  salary: z.number().min(0).max(10_000_000).optional(),
+  user_id: z.uuid().nullable().optional(),
+});
+const identifier = z.strictObject({ id: z.uuid() });
+const listing = z.strictObject({
+  page: z.coerce.number().int().min(0).max(999),
+  q: z.string().trim().max(100),
+  department: z.uuid().or(z.literal('')),
+  order: z.enum(['ascending', 'descending']),
+});
+const pageSize = 10;
+const employeeColumns = 'id,full_name,position,department_id,user_id';
+const failure = (status: number) =>
+  NextResponse.json({ error: 'Employee request could not be completed' }, { status });
+
+export async function GET(request: Request) {
+  try {
+    const context = await identity();
+    if (!context) return failure(401);
+    const params = new URL(request.url).searchParams;
+    if (!params.has('page')) {
+      const { data, error } = await context.s.from('employees')
+        .select(employeeColumns).order('full_name').limit(100);
+      return error ? failure(503) : NextResponse.json(data);
+    }
+
+    const options = listing.safeParse({
+      page: params.get('page'),
+      q: params.get('q') ?? '',
+      department: params.get('department') ?? '',
+      order: params.get('order') ?? 'ascending',
+    });
+    if (!options.success) return failure(400);
+    const { page, q, department, order } = options.data;
+    let query = context.s.from('employees').select(employeeColumns, { count: 'exact' });
+    if (department) query = query.eq('department_id', department);
+    if (q) {
+      const literal = q.replace(/[\\%_*]/g, character => '\\' + character);
+      query = query.ilike('full_name', '%' + literal + '%');
+    }
+    const { data, count, error } = await query.order('full_name', { ascending: order === 'ascending' })
+      .order('id').range(page * pageSize, (page + 1) * pageSize - 1);
+    return error ? failure(503) : NextResponse.json({ records: data, total: count ?? 0 });
+  } catch {
+    return failure(503);
+  }
+}
+
+async function mutate(request: Request, method: 'POST' | 'PATCH' | 'DELETE') {
+  try {
+    const context = await identity();
+    if (!context) return failure(401);
+    if (!context.admin || request.headers.get('origin') !== new URL(request.url).origin) return failure(403);
+    const body = await readJson(request);
+    const employees = privileged().from('employees');
+    if (method === 'DELETE') {
+      const { id } = identifier.parse(body);
+      const { error, data } = await employees.delete().eq('id', id).select('id').maybeSingle();
+      if (error) return failure(503);
+      return data ? NextResponse.json({ ok: true }) : failure(404);
+    }
+
+    const values = method === 'PATCH' ? fields.extend(identifier.shape).parse(body) : fields.parse(body);
+    const { salary, ...inputs } = values;
+    const { id, ...record } = 'id' in inputs ? inputs : { ...inputs, id: undefined };
+    if (method === 'POST' && salary === undefined) return failure(400);
+    const employee = { ...record, ...(salary === undefined ? {} : { salary_ciphertext: encryptSalary(salary) }) };
+    const mutation = typeof id === 'string'
+      ? employees.update(employee).eq('id', id)
+      : employees.insert(employee);
+    const { data, error } = await mutation.select('id').maybeSingle();
+    if (error) return failure(['23503', '23505'].includes(error.code) ? 409 : 503);
+    if (!data) return failure(404);
+    return NextResponse.json({ ok: true }, { status: method === 'POST' ? 201 : 200 });
+  } catch (error) {
+    if (error instanceof RequestError) return failure(error.status);
+    return failure(error instanceof z.ZodError ? 400 : 503);
+  }
+}
+
+export const POST = (request: Request) => mutate(request, 'POST');
+export const PATCH = (request: Request) => mutate(request, 'PATCH');
+export const DELETE = (request: Request) => mutate(request, 'DELETE');

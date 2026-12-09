@@ -8,6 +8,8 @@ PASS /missing-securestaff-page 404
 PASS /dashboard 307
 PASS /dashboard/files 307
 PASS /dashboard/users 307
+PASS /dashboard/settings 307
+PASS /dashboard/security 307
 PASS /reset-password 307
 PASS /auth/confirm 307
 PASS /api/departments 401
