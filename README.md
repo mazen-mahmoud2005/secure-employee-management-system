@@ -7,3 +7,44 @@ Use Node.js 22, copy `.env.example` to `.env.local`, configure the Supabase URL 
 
 ## Status
 Initial landing page, authentication actions and RLS-backed read-only dashboard. CRUD, secure uploads, encryption, audit logging, session refresh, security tests and deployment remain pending. No real employee data should be used.
+
+## Local development
+
+Use Node.js 22 (latest 22.x). Copy `.env.example` to `.env.local`,
+configure the Supabase URL and publishable key, and set the server-only
+secret key and a randomly generated 32-byte hex salary encryption key.
+Keep the encryption key backed up in a secure secret manager.
+
+```sh
+npm ci
+npm run typecheck
+npm test
+npm audit --omit=dev
+npm run build
+npm run dev
+```
+
+The migration directory contains the recovered original schema and the
+follow-up migration that restricts direct record writes and adds a server-only
+role-change function. Apply migrations in order to a controlled environment
+before testing authenticated writes. Never replay an already applied migration.
+
+### Supabase email templates
+
+The application uses Supabase server-side email verification. Set the Site URL
+to the canonical application URL and configure the **Confirm signup** and
+**Reset password** templates to use these respective destinations.
+
+```text
+{{ .SiteURL }}/auth/confirm?token_hash={{ .TokenHash }}&type=email
+{{ .SiteURL }}/auth/confirm?token_hash={{ .TokenHash }}&type=recovery
+```
+
+Keep email confirmation enabled. Configure a 12-character minimum password in
+Supabase Auth so direct Auth requests enforce the same minimum. For the first
+administrator, verify a designated account, confirm its UUID, then have the
+database operator promote that exact profile through a controlled SQL session.
+Subsequent role changes use the Users and roles page.
+
+See [scanner requirements](docs/scanner.md), the [security test register](docs/security-tests.md),
+and the [release validation status](docs/validation.md).

@@ -1,2 +1,20 @@
-import {login,register} from './actions';
-export default async function Login({searchParams}:{searchParams:Promise<{status?:string}>}){const {status}=await searchParams;return <main><section><h1>Welcome to SecureStaff</h1><p>Use your work email to access your account.</p>{status&&<p role="status">{status==='verify'?'Check your email to confirm registration.':'Unable to complete request. Check your details.'}</p>}<form action={login}><label htmlFor="email">Email</label><input id="email" name="email" type="email" required maxLength={254} autoComplete="email"/><label htmlFor="password">Password</label><input id="password" name="password" type="password" required minLength={12} maxLength={72} autoComplete="current-password"/><button>Sign in</button><button formAction={register}>Create employee account</button></form></section></main>}
+import Link from 'next/link';
+import { login } from './actions';
+
+export default async function Login({ searchParams }: { searchParams: Promise<{ status?: string }> }) {
+  const { status } = await searchParams;
+  return <main><section>
+    <h1>Sign in to SecureStaff</h1>
+    {status === 'error' && <p role="alert">Unable to sign in. Check your credentials and email verification.</p>}
+    {status === 'reset' && <p role="status">Password updated. Sign in with your new password.</p>}
+    <form action={login}>
+      <label htmlFor="email">Work email</label>
+      <input id="email" name="email" type="email" required maxLength={254} autoComplete="email" />
+      <label htmlFor="password">Password</label>
+      <input id="password" name="password" type="password" required minLength={12} maxLength={72} autoComplete="current-password" />
+      <button>Sign in</button>
+    </form>
+    <p><Link href="/forgot-password">Forgot password?</Link></p>
+    <p><Link href="/register">Create an employee account</Link></p>
+  </section></main>;
+}
