@@ -1,0 +1,2 @@
+import {NextResponse as N} from 'next/server';import {identity} from '../../../lib/privileged';
+export async function GET(){const c=await identity();if(!c)return N.json({error:'Unauthorized'},{status:401});if(!c.admin)return N.json({error:'Forbidden'},{status:403});const {data,error}=await c.s.from('security_logs').select('id,event_type,outcome,created_at').order('created_at',{ascending:false}).limit(100);return error?N.json({error:'Unavailable'},{status:500}):N.json(data)}

@@ -1,0 +1,2 @@
+# Malware scanner contract
+The server sends raw file bytes to MALWARE_SCANNER_URL using a bearer token. The trusted scanner must return JSON {"clean":true} only after a successful malware scan. All missing configuration, timeouts and non-success responses fail closed. A real scanner must be provisioned and tested; no scanner is currently configured. File signature checks alone are not malware detection. Never use a mock clean verdict in production.
