@@ -88,7 +88,9 @@ const supabaseFixture = createServer(async (request, response) => {
     employeeWrites.push(JSON.parse(Buffer.concat(chunks)));
     return json(201, [{ id: employeeId }]);
   }
-  if (pathname === '/rest/v1/security_logs' && request.method === 'GET') return json(200, audits);
+  if (pathname === '/rest/v1/security_logs' && request.method === 'GET') {
+    return json(200, audits.map((event, index) => ({ ...event, id: String(index), created_at: '2026-01-01T12:00:00Z' })));
+  }
   if (pathname === '/rest/v1/security_logs' && request.method === 'POST') {
     const chunks = [];
     for await (const chunk of request) chunks.push(chunk);
@@ -294,7 +296,7 @@ try {
   assert.ok(logEvents.some(event => event.event_type === 'auth_email_confirm' && event.actor_id === employeeId));
   assert.ok(logEvents.some(event => event.event_type === 'employee_create' && event.actor_id === adminId));
   assert.ok(logEvents.some(event => event.event_type === 'document_rejected' && event.actor_id === employeeId));
-  for (const event of logEvents) assert.deepEqual(Object.keys(event).sort(), ['actor_id', 'event_type', 'outcome']);
+  for (const event of audits) assert.deepEqual(Object.keys(event).sort(), ['actor_id', 'event_type', 'outcome']);
   console.log('PASS audited events contain only actor, type and outcome; the log API denies employee access');
   if (process.env.AUTH_SMOKE_BROWSER_SCRIPT) {
     const { default: checkBrowser } = await import(process.env.AUTH_SMOKE_BROWSER_SCRIPT);

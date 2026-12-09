@@ -104,3 +104,22 @@ integration evidence, and production sign-off remain open.
 The administrator dashboard reads department counts through
 `securestaff_department_totals`. The function runs under the caller’s database
 permissions and RLS. The chart reports counts rather than employee identifiers.
+
+## Academic demonstration
+
+Use a controlled environment and fictional profiles. Start at the landing page,
+show the email confirmation flow, then sign in separately with the administrator
+and employee accounts. Compare the available navigation and records, create a
+department and an employee, and show the resulting events as administrator.
+Use the department chart to explain why aggregation still honors RLS.
+
+For the file segment, use a clean fixture and the controlled malware test
+environment. When a working scanner is available, demonstrate the clean
+upload, controlled rejection, and digest check. If the scanner is offline,
+demonstrate its explicit refusal and the resulting audit record. Present the
+[security test register](security-tests.md) alongside the test outputs and
+clearly identify which execution layers supplied the evidence.
+
+Keep production credentials, real staff records, and real employee files
+outside the demonstration. Complete the hosted checks in the validation guide
+before presenting a public production URL.

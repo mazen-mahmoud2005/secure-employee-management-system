@@ -128,3 +128,7 @@ HTTP-only and SameSite cookies. A production HTTPS smoke test remains pending.
 The redesigned landing page passed Chromium layout and sign-in navigation checks
 at desktop and mobile widths. See the [desktop capture](evidence/landing-desktop.png)
 and [mobile capture](evidence/landing-mobile.png).
+
+Chromium also loaded and refreshed the administrator audit table with fictional
+records. See the [audit dashboard capture](evidence/audit-dashboard.png) and
+[execution trace](evidence/local-audit-dashboard.txt).
