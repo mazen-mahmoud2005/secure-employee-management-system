@@ -48,3 +48,6 @@ Subsequent role changes use the Users and roles page.
 
 See [scanner requirements](docs/scanner.md), the [security test register](docs/security-tests.md),
 and the [release validation status](docs/validation.md).
+
+The [architecture and operating guide](docs/architecture.md) covers the system
+design, data flow, API, control mapping, and administrator tasks.

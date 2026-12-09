@@ -53,3 +53,9 @@ and navigation to password recovery and registration. These public-page
 checks use no credentials. See [execution output](evidence/local-browser.txt),
 the [desktop capture](evidence/login-desktop.png), and the
 [mobile capture](evidence/login-mobile.png).
+
+The follow-up migration was retested in a rollback-only transaction after adding
+the upload quota. The [SQL assertions](../tests/database-assertions.sql) verified
+the restricted function grants, five available slots for a fictional account,
+rejection of its sixth attempt, and quota reset after advancing the stored
+window. End-to-end HTTP throttling still needs an authenticated test session.

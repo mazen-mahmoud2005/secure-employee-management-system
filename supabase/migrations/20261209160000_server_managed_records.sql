@@ -24,3 +24,30 @@ end;
 $$;
 revoke all on function public.securestaff_change_role(uuid, uuid, text) from public, anon, authenticated;
 grant execute on function public.securestaff_change_role(uuid, uuid, text) to service_role;
+
+-- A single bounded state row per authenticated account across app instances.
+create table private.document_upload_limits (
+  user_id uuid primary key references auth.users(id) on delete cascade,
+  window_start timestamptz not null,
+  attempts integer not null check (attempts between 1 and 5)
+);
+alter table private.document_upload_limits enable row level security;
+
+create function public.securestaff_take_upload_slot(actor uuid)
+returns boolean language plpgsql security definer set search_path = '' as $$
+declare
+  opened_at timestamptz := pg_catalog.date_trunc('minute', pg_catalog.clock_timestamp());
+begin
+  insert into private.document_upload_limits(user_id, window_start, attempts)
+    values(actor, opened_at, 1)
+  on conflict (user_id) do update
+  set window_start = opened_at,
+      attempts = case when document_upload_limits.window_start < opened_at
+                      then 1 else document_upload_limits.attempts + 1 end
+  where document_upload_limits.window_start < opened_at
+     or (document_upload_limits.window_start = opened_at and document_upload_limits.attempts < 5);
+  return found;
+end;
+$$;
+revoke all on function public.securestaff_take_upload_slot(uuid) from public, anon, authenticated;
+grant execute on function public.securestaff_take_upload_slot(uuid) to service_role;
