@@ -53,3 +53,5 @@ The [architecture and operating guide](docs/architecture.md) covers the system
 design, data flow, API, control mapping, and administrator tasks.
 
 Set `AUTH_RATE_LIMIT_KEY` to a separate random 32-byte hexadecimal value to enable sign-in. The application admits eight attempts per normalized email in each five-minute window. Supabase Auth provider limits apply separately to its public Auth endpoints.
+
+Confirmation and recovery links open a Continue page. Email previews can open the link without consuming the token. Only the same-origin form submission verifies it.

@@ -13,6 +13,9 @@ const originalHash = createHash('sha256').update(goodDocument).digest('hex');
 const audits = [];
 let storageReads = 0;
 let providerSigninCalls = 0;
+let signups = 0;
+let verifications = 0;
+let recoveryCalls = 0;
 const signinAttempts = new Map();
 const employeeWrites = [];
 let storedDocument = goodDocument;
@@ -22,6 +25,26 @@ const supabaseFixture = createServer(async (request, response) => {
   const admin = request.headers.authorization === 'Bearer local-admin-session';
   const id = admin ? adminId : employeeId;
   const json = (status, body) => response.writeHead(status, { 'Content-Type': 'application/json' }).end(JSON.stringify(body));
+  if (pathname === '/auth/v1/signup') {
+    signups++;
+    return json(200, { id: employeeId, email: 'employee@example.test', user_metadata: {}, app_metadata: {} });
+  }
+  if (pathname === '/auth/v1/recover') {
+    recoveryCalls++;
+    return recoveryCalls === 1 ? json(200, {}) : json(400, { code: 'user_not_found', message: 'Fixture user absent' });
+  }
+  if (pathname === '/auth/v1/verify') {
+    verifications++;
+    const chunks = [];
+    for await (const chunk of request) chunks.push(chunk);
+    const { token_hash } = JSON.parse(Buffer.concat(chunks));
+    if (token_hash !== 'fixture-valid') return json(400, { code: 'otp_expired', message: 'Fixture token expired' });
+    return json(200, {
+      access_token: 'local-employee-session', refresh_token: 'local-fixture-refresh',
+      token_type: 'bearer', expires_in: 3600,
+      user: { id: employeeId, email: 'employee@example.test', user_metadata: {}, app_metadata: {} },
+    });
+  }
   if (pathname === '/auth/v1/token') {
     providerSigninCalls++;
     return json(400, { code: 'invalid_credentials', message: 'Fixture credentials rejected' });
@@ -111,7 +134,56 @@ try {
     await delay(200);
   }
   assert.ok(ready, 'Next.js production build did not start');
-  const loginPage = await fetch(site + '/login').then(response => response.text());
+  async function submit(path, fields) {
+    const markup = await fetch(site + path).then(response => response.text());
+    const action = markup.match(/name="(\$ACTION_ID_[^"]+)"/)?.[1];
+    assert.ok(action, 'Missing action for ' + path);
+    const form = new FormData();
+    form.set(action, '');
+    for (const [key, value] of Object.entries(fields)) form.set(key, value);
+    const response = await fetch(site + path, { method: 'POST', redirect: 'manual', headers: { Origin: site }, body: form });
+    assert.equal(response.status, 303);
+    return response.headers.get('location');
+  }
+
+  const password = 'fixture-only-password';
+  assert.equal(await submit('/register', { email: 'not-an-email', password }), '/register?status=error');
+  assert.equal(signups, 0);
+  assert.equal(await submit('/register', { email: 'employee@example.test', password }), '/verify-email');
+  assert.equal(signups, 1);
+  console.log('PASS TC01 invalid signup never reached Auth, and valid signup proceeded to email verification');
+
+  for (const email of ['employee@example.test', 'missing@example.test']) {
+    assert.equal(await submit('/forgot-password', { email }), '/forgot-password?status=sent');
+  }
+  assert.equal(recoveryCalls, 2);
+  console.log('PASS recovery requests produced the same public response for both fictional addresses');
+
+  const prefetched = await fetch(site + '/auth/confirm?token_hash=fixture-valid&type=email');
+  assert.equal(prefetched.status, 200);
+  assert.equal(prefetched.headers.get('referrer-policy'), 'strict-origin');
+  assert.match(await prefetched.text(), /Confirm your email/);
+  assert.equal(verifications, 0);
+  function confirm(type, token, origin = site) {
+    return fetch(site + '/auth/confirm', {
+      method: 'POST', redirect: 'manual', headers: { Origin: origin },
+      body: new URLSearchParams({ token_hash: token, type }),
+    });
+  }
+  const external = await confirm('email', 'fixture-valid', 'https://unrelated.example.test');
+  assert.equal(external.status, 403);
+  assert.equal(verifications, 0);
+  const confirmed = await confirm('email', 'fixture-valid');
+  assert.equal(confirmed.status, 303);
+  assert.equal(confirmed.headers.get('location'), '/dashboard');
+  assert.ok(confirmed.headers.get('set-cookie')?.includes('sb-127-auth-token'));
+  const recovered = await confirm('recovery', 'fixture-valid');
+  assert.equal(recovered.headers.get('location'), '/reset-password');
+  const expired = await confirm('recovery', 'fixture-expired');
+  assert.equal(expired.headers.get('location'), '/forgot-password?status=invalid-link');
+  assert.equal(verifications, 3);
+  console.log('PASS email and recovery tokens require same-origin submission and handle expired links');
+    const loginPage = await fetch(site + '/login').then(response => response.text());
   const actionName = loginPage.match(/name="(\$ACTION_ID_[^"]+)"/)?.[1];
   assert.ok(actionName, 'Expected login server action form');
   for (let attempt = 1; attempt <= 9; attempt++) {

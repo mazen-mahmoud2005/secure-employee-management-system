@@ -3,7 +3,7 @@ Actual results are pending unless linked to executed evidence. No screenshot has
 
 | ID | Lecture | Test input / mechanism | Expected | Actual | Status | Evidence | Corrective action |
 |---|---|---|---|---|---|---|---|
-| TC01 | L03 | Invalid email | Reject registration | Server credential parser rejected invalid email | Component pass | [Node output](evidence/local-unit-tests.txt) | Retest on authenticated route |
+| TC01 | L03 | Invalid email | Reject registration | Invalid signup stopped before Auth and valid fixture reached verification | HTTP fixture pass | [Email flow evidence](evidence/local-email-flow.txt) | Retest on hosted Auth |
 | TC02 | L03 | Negative salary | 400 | Employee schema rejected negative salary | HTTP fixture pass | [HTTP evidence](evidence/local-authenticated-smoke.txt) | Retest against hosted Supabase |
 | TC03 | L03 | Empty name | 400 | Employee schema rejected whitespace-only name | HTTP fixture pass | [HTTP evidence](evidence/local-authenticated-smoke.txt) | Retest against hosted Supabase |
 | TC04 | L04 | Oversized name | 400 | Employee schema rejected 101 characters | HTTP fixture pass | [HTTP evidence](evidence/local-authenticated-smoke.txt) | Retest against hosted Supabase |

@@ -90,3 +90,15 @@ separate account counter, window reset, and restricted function execution.
 The [local HTTP test](evidence/local-signin-smoke.txt) exercised the production
 Next.js sign-in form and confirmed that email case variants share one cap and
 the ninth request never reaches the simulated Auth endpoint.
+
+## Email verification and recovery
+
+Hosted Auth settings returned email enabled, registration enabled, and automatic
+email confirmation disabled. No test email was sent to a real address.
+
+The production Next.js build was tested against a fictional loopback Auth
+provider. The checks verified rejection of an invalid signup, identical recovery
+messages, same-origin token submission, no token consumption on link preview,
+and handling of expired recovery links. Chromium submitted an email confirmation
+and reached the authenticated dashboard. See [email flow evidence](evidence/local-email-flow.txt).
+Hosted email templates and actual delivery still require a controlled inbox.

@@ -6,6 +6,7 @@ export default async function ForgotPassword({ searchParams }: { searchParams: P
   return <main><section>
     <h1>Recover your account</h1>
     {status === 'sent' && <p role="status">If an account exists for that email, check your inbox for a reset link.</p>}
+    {status === 'invalid-link' && <p role="alert">This recovery link is invalid or expired. Request a new link below.</p>}
     {status === 'error' && <p role="alert">Enter a valid email address.</p>}
     <form action={recover}>
       <label htmlFor="email">Work email</label>
