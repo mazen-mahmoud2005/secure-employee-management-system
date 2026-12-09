@@ -84,3 +84,10 @@ a scanner error. Verify that FreshClam successfully installs the full official
 database set before enabling production uploads. See the
 [official daily adapter output](evidence/official-scanner-adapter.txt) and
 [authenticated application retest](evidence/official-scanner-route.txt).
+
+A follow-up recovered the previously downloaded official main database v63
+after ClamAV's signature tool reported `Verification OK`. With the verified
+main and daily databases loaded together, the PDF with the EICAR attachment
+was again denied before Storage and the clean PDF completed the lifecycle.
+FreshClam was still on CDN cooldown for the bytecode download.
+[Main and daily retest](evidence/official-scanner-main-daily.txt).
