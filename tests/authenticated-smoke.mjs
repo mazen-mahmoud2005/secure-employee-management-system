@@ -32,6 +32,10 @@ const employeeWrites = [];
 let employeeRecord;
 let employeeListQuery;
 let departmentRecord;
+const profiles = new Map([
+  [adminId, { user_id: adminId, role: 'admin', display_name: 'Fictional Admin' }],
+  [employeeId, { user_id: employeeId, role: 'employee', display_name: 'Fictional Employee' }],
+]);
 let storedDocument = goodDocument;
 
 async function body(request) {
@@ -91,7 +95,26 @@ const supabaseFixture = createServer(async (request, response) => {
     if (!admin && request.headers.authorization !== 'Bearer local-employee-session') return json(401, {});
     return json(200, { id, email: 'fixture@example.test', aud: 'authenticated', app_metadata: {}, user_metadata: {} });
   }
-  if (pathname === '/rest/v1/profiles') return json(200, { role: admin ? 'admin' : 'employee', display_name: 'Fictional User' });
+  if (pathname === '/rest/v1/profiles') {
+    const profile = profiles.get(id);
+    if (request.method === 'PATCH') {
+      if (searchParams.get('user_id') !== 'eq.' + id) {
+        return json(406, { code: 'PGRST116', details: 'The result contains 0 rows' });
+      }
+      const values = JSON.parse(await body(request));
+      assert.deepEqual(Object.keys(values), ['display_name']);
+      profile.display_name = values.display_name;
+      return json(200, { user_id: id });
+    }
+    if (!searchParams.has('user_id')) return json(200, [...profiles.values()]);
+    return json(200, Object.fromEntries(searchParams.get('select').split(',').map(key => [key, profile[key]])));
+  }
+  if (pathname === '/rest/v1/rpc/securestaff_change_role') {
+    const { actor, target, new_role: role } = JSON.parse(await body(request));
+    if (profiles.get(actor)?.role !== 'admin' || actor === target || !profiles.has(target)) return json(200, false);
+    profiles.get(target).role = role;
+    return json(200, true);
+  }
   if (pathname === '/rest/v1/rpc/securestaff_department_totals') {
     return json(200, [{ department_id: null, department_name: 'Research <Operations>', employee_count: 2 }]);
   }
@@ -430,6 +453,21 @@ try {
   assert.ok(logEvents.some(event => event.event_type === 'document_rejected' && event.actor_id === employeeId));
   for (const event of audits) assert.deepEqual(Object.keys(event).sort(), ['actor_id', 'event_type', 'outcome']);
   console.log('PASS audited events contain only actor, type and outcome; the log API denies employee access');
+  const profilePath = '/api/profile';
+  assert.equal((await jsonRequest(profilePath, 'employee', 'PATCH', { display_name: 'Fictional Updated Staff' })).status, 200);
+  const profile = await (await call(profilePath, 'employee')).json();
+  assert.deepEqual(profile, { display_name: 'Fictional Updated Staff', role: 'employee' });
+  assert.equal((await jsonRequest(profilePath, 'employee', 'PATCH', { display_name: 'Fictional Staff', role: 'admin' })).status, 400);
+  assert.equal(profiles.get(employeeId).role, 'employee');
+  assert.equal((await call('/api/users', 'employee')).status, 403);
+  const accounts = await (await call('/api/users', 'admin')).json();
+  assert.equal(accounts.accounts.length, 2);
+  assert.equal((await jsonRequest('/api/users', 'admin', 'PATCH', { user_id: adminId, role: 'employee' })).status, 403);
+  assert.equal((await jsonRequest('/api/users', 'admin', 'PATCH', { user_id: employeeId, role: 'admin' })).status, 200);
+  assert.equal((await call('/api/users', 'employee')).status, 200);
+  assert.equal((await jsonRequest('/api/users', 'admin', 'PATCH', { user_id: employeeId, role: 'employee' })).status, 200);
+  assert.equal((await call('/api/users', 'employee')).status, 403);
+  console.log('PASS profile edit, protected role field, administrator-only listing, and promotion/revocation on existing sessions');
   if (process.env.AUTH_SMOKE_BROWSER_SCRIPT) {
     const { default: checkBrowser } = await import(process.env.AUTH_SMOKE_BROWSER_SCRIPT);
     const authHeaders = new Headers();

@@ -1,5 +1,41 @@
+import { NextResponse } from 'next/server';
+import { z } from 'zod';
 import { isSameOrigin } from '../../../lib/origin';
-import {readJson, RequestError} from '../../../lib/request';
-import {NextResponse as N} from 'next/server';import {supabase} from '../../../lib/supabase';import {z} from 'zod';
-export async function GET(){const s=await supabase();const {data:{user}}=await s.auth.getUser();if(!user)return N.json({error:'Unauthorized'},{status:401});const {data,error}=await s.from('profiles').select('display_name,role').eq('user_id',user.id).single();return error?N.json({error:'Unavailable'},{status:500}):N.json(data)}
-export async function PATCH(r:Request){try{const s=await supabase();const {data:{user}}=await s.auth.getUser();if(!user)return N.json({error:'Unauthorized'},{status:401});if(!isSameOrigin(r))return N.json({error:'Forbidden'},{status:403});const v=z.object({display_name:z.string().trim().min(1).max(100)}).strict().parse(await readJson(r));const {error}=await s.from('profiles').update(v).eq('user_id',user.id);return N.json(error?{error:'Request failed'}:{ok:true},{status:error?400:200})}catch(error){return N.json({error:'Request failed'},{status:error instanceof RequestError?error.status:error instanceof z.ZodError?400:503})}}
+import { audit, identity } from '../../../lib/privileged';
+import { readJson, RequestError } from '../../../lib/request';
+
+const profileFields = z.strictObject({ display_name: z.string().trim().min(1).max(100) });
+const failure = (status: number) => NextResponse.json({ error: 'Profile request failed' }, { status });
+
+export async function GET() {
+  try {
+    const context = await identity();
+    if (!context) return failure(401);
+    const { data, error } = await context.s.from('profiles')
+      .select('display_name,role').eq('user_id', context.user.id).maybeSingle();
+    if (error) return failure(503);
+    return data ? NextResponse.json(data) : failure(404);
+  } catch {
+    return failure(503);
+  }
+}
+
+export async function PATCH(request: Request) {
+  try {
+    const context = await identity();
+    if (!context) return failure(401);
+    if (!isSameOrigin(request)) {
+      await audit(context.user.id, 'authorization_denied', 'denied');
+      return failure(403);
+    }
+    const fields = profileFields.parse(await readJson(request));
+    const { data, error } = await context.s.from('profiles')
+      .update(fields).eq('user_id', context.user.id).select('user_id').maybeSingle();
+    if (error) return failure(503);
+    if (!data) return failure(404);
+    await audit(context.user.id, 'profile_update', 'success');
+    return NextResponse.json({ ok: true });
+  } catch (error) {
+    return failure(error instanceof RequestError ? error.status : error instanceof z.ZodError ? 400 : 503);
+  }
+}

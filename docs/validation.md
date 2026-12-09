@@ -157,3 +157,17 @@ A [rollback-only SQL test](../tests/record-database-assertions.sql) ran on hoste
 Supabase under the service role. It confirmed actual employee and department
 create, update, and delete behavior, and verified that a department referenced
 by an employee cannot be deleted. All test data was fictional and rolled back.
+
+## Account management
+
+Authenticated HTTP fixtures verified profile editing, rejection of a direct role
+field in profile input, admin-only account listing, denial of self-demotion,
+and immediate promotion and revocation on an existing fixture session. The
+profile route refreshes the workspace after saving, reports provider errors
+generically, and records successful edits. See [HTTP evidence](evidence/local-accounts-smoke.txt).
+
+The [rollback-only SQL check](../tests/account-database-assertions.sql) on hosted
+Supabase verified automatic account profiles, the role-change transaction and
+its audit event, self-profile writes, denial of cross-account changes and
+absence of direct write permission on the role column. Fictional test changes
+were rolled back.

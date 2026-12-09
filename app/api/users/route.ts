@@ -11,7 +11,10 @@ export async function GET() {
   try {
     const context = await identity();
     if (!context) return failure(401);
-    if (!context.admin) return failure(403);
+    if (!context.admin) {
+      await audit(context.user.id, 'authorization_denied', 'denied');
+      return failure(403);
+    }
     const { data, error } = await privileged().from('profiles')
       .select('user_id, display_name, role').order('display_name').order('user_id').limit(100);
     return error ? failure(503) : NextResponse.json({ accounts: data, currentUser: context.user.id });

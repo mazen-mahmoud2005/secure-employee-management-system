@@ -34,7 +34,7 @@ useEffect(()=>{
   },250);
   return ()=>{clearTimeout(timer);controller.abort()};
 },[activePage,activeQuery,activeDepartment,sortOrder,revision]);
-async function mutate(url:string,method:string,data:unknown){B(true);try{const r=await fetch(url,{method,headers:{'Content-Type':'application/json'},body:JSON.stringify(data)});if(!r.ok)throw Error();N('Changes saved.');F(false);setDepartmentEdit(null);if(url==='/api/employees')setPageIndex(0);setRevision(value=>value+1);if(admin&&url!=='/api/profile')router.refresh()}catch{N('Request failed. Check permissions and input.')}finally{B(false)}}
+async function mutate(url:string,method:string,data:unknown){B(true);try{const r=await fetch(url,{method,headers:{'Content-Type':'application/json'},body:JSON.stringify(data)});if(!r.ok)throw Error();N('Changes saved.');F(false);setDepartmentEdit(null);if(url==='/api/employees')setPageIndex(0);setRevision(value=>value+1);if(admin||url==='/api/profile')router.refresh()}catch{N('Request failed. Check permissions and input.')}finally{B(false)}}
 const lastPage=Math.max(0,Math.ceil(total/10)-1);
 const visiblePage=Math.min(pageIndex,lastPage);
 const menu=['Overview',admin?'Employees':'My record',...(admin?['Departments']:[]),'Profile'];
