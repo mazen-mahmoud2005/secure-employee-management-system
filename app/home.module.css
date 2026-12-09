@@ -1,0 +1,51 @@
+.shell {
+  min-height: 100svh;
+  background: #101c31;
+  color: #eef4ff;
+}
+.header, .main {
+  width: min(100% - 2.5rem, 70rem);
+  margin-inline: auto;
+}
+.header {
+  min-height: 5rem;
+  border-bottom: 1px solid #36455e;
+}
+.header a, .actions a { color: #eef4ff; }
+.brand { font-size: 1.25rem; font-weight: 750; text-decoration: none; }
+.main {
+  display: grid;
+  grid-template-columns: 1.3fr 1fr;
+  align-items: center;
+  gap: clamp(2rem, 6vw, 6rem);
+  padding: clamp(3rem, 12vh, 8rem) 0;
+}
+.intro h1 {
+  font-size: clamp(2.5rem, 6vw, 4.75rem);
+  line-height: 1.02;
+  letter-spacing: -.055em;
+  margin: 0;
+}
+.intro p, .capabilities p { color: #c2d1e8; line-height: 1.6; }
+.intro p { font-size: 1.15rem; max-width: 36rem; margin: 1.5rem 0; }
+.actions { display: flex; align-items: center; flex-wrap: wrap; gap: 1.2rem; }
+.actions .primary {
+  background: #a8d6ff;
+  color: #11223a;
+  text-decoration: none;
+  font-weight: 700;
+  border-radius: .65rem;
+  padding: .8rem 1rem;
+}
+.capabilities { display: grid; gap: .8rem; }
+.capabilities article {
+  background: #192942;
+  border: 1px solid #36455e;
+  border-radius: .85rem;
+  padding: 1.35rem;
+}
+.capabilities h2 { margin: 0 0 .35rem; font-size: 1.05rem; }
+.capabilities p { margin: 0; }
+@media (max-width: 780px) {
+  .main { grid-template-columns: 1fr; }
+}

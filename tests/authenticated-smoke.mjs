@@ -47,6 +47,15 @@ const supabaseFixture = createServer(async (request, response) => {
   }
   if (pathname === '/auth/v1/token') {
     providerSigninCalls++;
+    const chunks = [];
+    for await (const chunk of request) chunks.push(chunk);
+    if (JSON.parse(Buffer.concat(chunks)).email === 'valid-signin@example.test') {
+      return json(200, {
+        access_token: 'local-employee-session', refresh_token: 'local-fixture-refresh',
+        token_type: 'bearer', expires_in: 3600,
+        user: { id: employeeId, email: 'valid-signin@example.test', app_metadata: {}, user_metadata: {} },
+      });
+    }
     return json(400, { code: 'invalid_credentials', message: 'Fixture credentials rejected' });
   }
   if (pathname === '/rest/v1/rpc/securestaff_take_signin_slot') {
@@ -79,6 +88,7 @@ const supabaseFixture = createServer(async (request, response) => {
     employeeWrites.push(JSON.parse(Buffer.concat(chunks)));
     return json(201, [{ id: employeeId }]);
   }
+  if (pathname === '/rest/v1/security_logs' && request.method === 'GET') return json(200, audits);
   if (pathname === '/rest/v1/security_logs' && request.method === 'POST') {
     const chunks = [];
     for await (const chunk of request) chunks.push(chunk);
@@ -177,6 +187,8 @@ try {
   assert.equal(confirmed.status, 303);
   assert.equal(confirmed.headers.get('location'), '/dashboard');
   assert.ok(confirmed.headers.get('set-cookie')?.includes('sb-127-auth-token'));
+  assert.match(confirmed.headers.get('set-cookie'), /HttpOnly/i);
+  assert.match(confirmed.headers.get('set-cookie'), /SameSite=Lax/i);
   const recovered = await confirm('recovery', 'fixture-valid');
   assert.equal(recovered.headers.get('location'), '/reset-password');
   const expired = await confirm('recovery', 'fixture-expired');
@@ -199,6 +211,9 @@ try {
   assert.equal(providerSigninCalls, 8);
   assert.equal(signinAttempts.size, 1);
   console.log('PASS TC11 ninth sign-in stopped before Supabase Auth across email case variations');
+
+  assert.equal(await submit('/login', { email: 'valid-signin@example.test', password }), '/dashboard');
+  console.log('PASS valid fixture credentials reached the authenticated workspace');
 
   const dashboard = await call('/dashboard', 'admin');
   assert.equal(dashboard.status, 200);
@@ -269,6 +284,18 @@ try {
   assert.equal(audits.at(-1)?.event_type, 'document_integrity');
   assert.equal(audits.at(-1)?.outcome, 'denied');
   console.log('PASS TC20 original document downloaded and changed fixture returned 409 with an audit denial');
+  const adminLog = await call('/api/security-logs', 'admin');
+  assert.equal(adminLog.status, 200);
+  const employeeLog = await call('/api/security-logs', 'employee');
+  assert.equal(employeeLog.status, 403);
+  const logEvents = await adminLog.json();
+  assert.ok(logEvents.some(event => event.event_type === 'auth_login_rate_limit' && event.outcome === 'denied' && event.actor_id === null));
+  assert.ok(logEvents.some(event => event.event_type === 'auth_login' && event.outcome === 'success' && event.actor_id === employeeId));
+  assert.ok(logEvents.some(event => event.event_type === 'auth_email_confirm' && event.actor_id === employeeId));
+  assert.ok(logEvents.some(event => event.event_type === 'employee_create' && event.actor_id === adminId));
+  assert.ok(logEvents.some(event => event.event_type === 'document_rejected' && event.actor_id === employeeId));
+  for (const event of logEvents) assert.deepEqual(Object.keys(event).sort(), ['actor_id', 'event_type', 'outcome']);
+  console.log('PASS audited events contain only actor, type and outcome; the log API denies employee access');
   if (process.env.AUTH_SMOKE_BROWSER_SCRIPT) {
     const { default: checkBrowser } = await import(process.env.AUTH_SMOKE_BROWSER_SCRIPT);
     const authHeaders = new Headers();

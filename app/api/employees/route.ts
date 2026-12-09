@@ -3,7 +3,7 @@ import { NextResponse } from 'next/server';
 import { z } from 'zod';
 import { employeeFields } from '../../../lib/employee-fields';
 import { encryptSalary } from '../../../lib/crypto';
-import { identity, privileged } from '../../../lib/privileged';
+import { audit, identity, privileged } from '../../../lib/privileged';
 import { readJson, RequestError } from '../../../lib/request';
 
 const identifier = z.strictObject({ id: z.uuid() });
@@ -55,13 +55,17 @@ async function mutate(request: Request, method: 'POST' | 'PATCH' | 'DELETE') {
   try {
     const context = await identity();
     if (!context) return failure(401);
-    if (!context.admin || !isSameOrigin(request)) return failure(403);
+    if (!context.admin || !isSameOrigin(request)) {
+      await audit(context.user.id, 'authorization_denied', 'denied');
+      return failure(403);
+    }
     const body = await readJson(request);
     const employees = privileged().from('employees');
     if (method === 'DELETE') {
       const { id } = identifier.parse(body);
       const { error, data } = await employees.delete().eq('id', id).select('id').maybeSingle();
       if (error) return failure(503);
+      await audit(context.user.id, 'employee_delete', data ? 'success' : 'denied');
       return data ? NextResponse.json({ ok: true }) : failure(404);
     }
 
@@ -76,6 +80,7 @@ async function mutate(request: Request, method: 'POST' | 'PATCH' | 'DELETE') {
     const { data, error } = await mutation.select('id').maybeSingle();
     if (error) return failure(['23503', '23505'].includes(error.code) ? 409 : 503);
     if (!data) return failure(404);
+    await audit(context.user.id, method === 'POST' ? 'employee_create' : 'employee_update', 'success');
     return NextResponse.json({ ok: true }, { status: method === 'POST' ? 201 : 200 });
   } catch (error) {
     if (error instanceof RequestError) return failure(error.status);

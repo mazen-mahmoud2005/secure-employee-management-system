@@ -1,7 +1,7 @@
 import { isSameOrigin } from '../../../lib/origin';
 import { NextResponse } from 'next/server';
 import { z } from 'zod';
-import { identity, privileged } from '../../../lib/privileged';
+import { audit, identity, privileged } from '../../../lib/privileged';
 import { readJson, RequestError } from '../../../lib/request';
 
 const fields = z.object({ name: z.string().trim().min(1).max(100) }).strict();
@@ -24,11 +24,15 @@ async function change(request: Request, method: 'POST' | 'PATCH' | 'DELETE') {
   try {
     const context = await identity();
     if (!context) return fail(401);
-    if (!context.admin || !isSameOrigin(request)) return fail(403);
+    if (!context.admin || !isSameOrigin(request)) {
+      await audit(context.user.id, 'authorization_denied', 'denied');
+      return fail(403);
+    }
     const body = await readJson(request);
     const departments = privileged().from('departments');
     if (method === 'POST') {
       const { error } = await departments.insert(fields.parse(body));
+      if (!error) await audit(context.user.id, 'department_create', 'success');
       return error ? fail(error.code === '23505' ? 409 : 503) : NextResponse.json({ ok: true }, { status: 201 });
     }
     const result = method === 'PATCH' ? fields.merge(identifier).parse(body) : identifier.parse(body);
@@ -37,6 +41,7 @@ async function change(request: Request, method: 'POST' | 'PATCH' | 'DELETE') {
       : departments.delete().eq('id', result.id);
     const { data, error } = await mutation.select('id').maybeSingle();
     if (error) return fail(['23505', '23503'].includes(error.code) ? 409 : 503);
+    if (data) await audit(context.user.id, method === 'PATCH' ? 'department_update' : 'department_delete', 'success');
     return data ? NextResponse.json({ ok: true }) : fail(404);
   } catch (error) {
     if (error instanceof RequestError) return fail(error.status);

@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server';
+import { audit } from '../../../lib/privileged';
 import { supabase } from '../../../lib/supabase';
 import { isSameOrigin } from '../../../lib/origin';
 import { readBody } from '../../../lib/request';
@@ -45,7 +46,8 @@ export async function POST(request: Request) {
   }
 
   const client = await supabase();
-  const { error } = await client.auth.verifyOtp({ token_hash, type });
+  const { data, error } = await client.auth.verifyOtp({ token_hash, type });
+  await audit(error ? null : data.user?.id ?? null, type === 'recovery' ? 'auth_recovery_confirm' : 'auth_email_confirm', error ? 'denied' : 'success');
   const target = error
     ? (type === 'recovery' ? '/forgot-password?status=invalid-link' : '/verify-email?status=error')
     : (type === 'recovery' ? '/reset-password' : '/dashboard');

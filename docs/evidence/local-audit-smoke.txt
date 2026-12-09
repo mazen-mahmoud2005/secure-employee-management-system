@@ -1,0 +1,22 @@
+PASS TC01 invalid signup never reached Auth, and valid signup proceeded to email verification
+PASS recovery requests produced the same public response for both fictional addresses
+PASS email and recovery tokens require same-origin submission and handle expired links
+PASS TC11 ninth sign-in stopped before Supabase Auth across email case variations
+PASS valid fixture credentials reached the authenticated workspace
+PASS dashboard renders authorized department totals only for the administrator
+PASS TC02 employee API returned 400 for invalid input
+PASS TC03 employee API returned 400 for invalid input
+PASS TC04 employee API returned 400 for invalid input
+PASS TC05 employee API returned 413 for invalid input
+PASS TC06 employee API returned 400 for invalid input
+PASS TC18 employee received 403 and the fixture received no database writes
+PASS cross-origin administrative write returned 403
+PASS TC12 admin-created record sent authenticated ciphertext and omitted plaintext salary
+PASS TC13 document API returned 400 for invalid upload
+PASS TC14 document API returned 413 for invalid upload
+PASS TC15 document API returned 400 for invalid upload
+PASS TC21 document API returned 503 and recorded an error when scanner was unavailable
+PASS TC20 original document downloaded and changed fixture returned 409 with an audit denial
+PASS audited events contain only actor, type and outcome; the log API denies employee access
+PASS desktop landing layout and sign-in navigation
+PASS mobile landing layout and sign-in navigation

@@ -102,3 +102,29 @@ messages, same-origin token submission, no token consumption on link preview,
 and handling of expired recovery links. Chromium submitted an email confirmation
 and reached the authenticated dashboard. See [email flow evidence](evidence/local-email-flow.txt).
 Hosted email templates and actual delivery still require a controlled inbox.
+
+## Security event coverage and release checks
+
+The application writes a limited audit record with actor ID when known, event
+type and outcome. PostgreSQL assigns the timestamp. Registration and unauthenticated
+attempts leave the actor ID empty. Passwords, email addresses, tokens and document
+contents are excluded. The audit storage request has a short deadline and the
+fallback server log records only event type and outcome. An audit outage can
+leave gaps in the application audit stream. Role-change audit writes are part
+of the database transaction.
+
+Hosted PostgreSQL permission checks showed that anonymous roles have no access
+to the audit table, authenticated roles have no write privileges, the service
+role can insert, and RLS is enabled. The application HTTP fixture exercised
+authentication, upload rejection and administrative audit events and confirmed
+that employee requests to the log endpoint return HTTP 403. See
+[the execution output](evidence/local-audit-smoke.txt).
+
+Application session cookies are HTTP-only and SameSite=Lax. They also use
+Secure on Vercel and other deployments configured with an HTTPS canonical origin.
+The local HTTP fixture verifies the Supabase confirmation response issues the
+HTTP-only and SameSite cookies. A production HTTPS smoke test remains pending.
+
+The redesigned landing page passed Chromium layout and sign-in navigation checks
+at desktop and mobile widths. See the [desktop capture](evidence/landing-desktop.png)
+and [mobile capture](evidence/landing-mobile.png).
