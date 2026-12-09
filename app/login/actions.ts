@@ -2,11 +2,15 @@
 
 import { emailSchema, passwordSchema, parseCredentials } from '../../lib/credentials';
 import { redirect } from 'next/navigation';
+import { reserveSigninAttempt } from '../../lib/signin-limiter';
 import { supabase } from '../../lib/supabase';
 
 export async function login(form: FormData) {
   const values = parseCredentials(form);
   if (!values.success) redirect('/login?status=error');
+  const attempt = await reserveSigninAttempt(values.data.email);
+  if (attempt === 'limited') redirect('/login?status=limited');
+  if (attempt === 'unavailable') redirect('/login?status=unavailable');
   const client = await supabase();
   const { error } = await client.auth.signInWithPassword(values.data);
   if (error) redirect('/login?status=error');

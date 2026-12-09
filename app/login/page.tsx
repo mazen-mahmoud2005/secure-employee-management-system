@@ -6,6 +6,8 @@ export default async function Login({ searchParams }: { searchParams: Promise<{ 
   return <main><section>
     <h1>Sign in to SecureStaff</h1>
     {status === 'error' && <p role="alert">Unable to sign in. Check your credentials and email verification.</p>}
+    {status === 'limited' && <p role="alert">Too many sign-in attempts. Try again in five minutes.</p>}
+    {status === 'unavailable' && <p role="alert">Sign-in is temporarily unavailable. Try again later.</p>}
     {status === 'reset' && <p role="status">Password updated. Sign in with your new password.</p>}
     <form action={login}>
       <label htmlFor="email">Work email</label>

@@ -13,7 +13,7 @@ Actual results are pending unless linked to executed evidence. No screenshot has
 | TC08 | L05 | Dependency audit | No high vulnerabilities | Initial audit found four affected packages | Pass after retest | [Audit](evidence/local-dependency-audit.txt) | Updated Next.js, PostCSS, Sharp and Zod |
 | TC09 | L05 | Browser security scan | No high findings | Not run | Pending | None | Assess after execution |
 | TC10 | L06 | Password storage | No plaintext | Not run | Pending | None | Assess after execution |
-| TC11 | L06 | Login throttling | Rate limited | Not run | Pending | None | Assess after execution |
+| TC11 | L06 | Login throttling | Rate limited | Ninth attempt denied in hosted SQL and local HTTP fixture | SQL and HTTP fixture pass | [HTTP evidence](evidence/local-signin-smoke.txt) | Verify on deployed application |
 | TC12 | L06 | Salary storage | Authenticated ciphertext | Employee write sent AES-GCM ciphertext and omitted plaintext | HTTP fixture pass | [HTTP evidence](evidence/local-authenticated-smoke.txt) | Retest against hosted Supabase |
 | TC13 | L07 | Executable upload | Reject | Upload validator rejected an executable file type | HTTP fixture pass | [HTTP evidence](evidence/local-authenticated-smoke.txt) | Retest against hosted Supabase |
 | TC14 | L07 | Oversized file | 413 | Upload validator returned status 413 one byte over 4 MiB | HTTP fixture pass | [HTTP evidence](evidence/local-authenticated-smoke.txt) | Retest against hosted Supabase |

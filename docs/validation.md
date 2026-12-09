@@ -81,3 +81,12 @@ keyboard navigation check.
 - [Desktop](evidence/dashboard-desktop.png)
 - [Tablet](evidence/dashboard-tablet.png)
 - [Mobile](evidence/dashboard-mobile.png)
+
+## Sign-in throttling
+
+Migration `20261209135154_signin_rate_limit` was applied to hosted Supabase.
+A rollback-only SQL test verified eight admissions, ninth-attempt denial, a
+separate account counter, window reset, and restricted function execution.
+The [local HTTP test](evidence/local-signin-smoke.txt) exercised the production
+Next.js sign-in form and confirmed that email case variants share one cap and
+the ninth request never reaches the simulated Auth endpoint.

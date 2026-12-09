@@ -12,6 +12,8 @@ const goodDocument = '%PDF-1.7\nSecureStaff fixture';
 const originalHash = createHash('sha256').update(goodDocument).digest('hex');
 const audits = [];
 let storageReads = 0;
+let providerSigninCalls = 0;
+const signinAttempts = new Map();
 const employeeWrites = [];
 let storedDocument = goodDocument;
 
@@ -20,6 +22,19 @@ const supabaseFixture = createServer(async (request, response) => {
   const admin = request.headers.authorization === 'Bearer local-admin-session';
   const id = admin ? adminId : employeeId;
   const json = (status, body) => response.writeHead(status, { 'Content-Type': 'application/json' }).end(JSON.stringify(body));
+  if (pathname === '/auth/v1/token') {
+    providerSigninCalls++;
+    return json(400, { code: 'invalid_credentials', message: 'Fixture credentials rejected' });
+  }
+  if (pathname === '/rest/v1/rpc/securestaff_take_signin_slot') {
+    const chunks = [];
+    for await (const chunk of request) chunks.push(chunk);
+    const { account_key: key } = JSON.parse(Buffer.concat(chunks));
+    assert.match(key, /^[0-9a-f]{64}$/);
+    const attempts = (signinAttempts.get(key) ?? 0) + 1;
+    signinAttempts.set(key, attempts);
+    return json(200, attempts <= 8);
+  }
   if (pathname === '/auth/v1/user') {
     if (!admin && request.headers.authorization !== 'Bearer local-employee-session') return json(401, {});
     return json(200, { id, email: 'fixture@example.test', aud: 'authenticated', app_metadata: {}, user_metadata: {} });
@@ -65,6 +80,7 @@ const child = spawn(process.execPath, ['node_modules/next/dist/bin/next', 'start
     NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: 'fixture-key',
     SUPABASE_SECRET_KEY: 'fixture-service-key',
     APP_ORIGIN: '',
+    AUTH_RATE_LIMIT_KEY: '22'.repeat(32),
     MALWARE_SCANNER_URL: '',
     MALWARE_SCANNER_TOKEN: '',
     SALARY_ENCRYPTION_KEY: '1a'.repeat(32),
@@ -95,6 +111,23 @@ try {
     await delay(200);
   }
   assert.ok(ready, 'Next.js production build did not start');
+  const loginPage = await fetch(site + '/login').then(response => response.text());
+  const actionName = loginPage.match(/name="(\$ACTION_ID_[^"]+)"/)?.[1];
+  assert.ok(actionName, 'Expected login server action form');
+  for (let attempt = 1; attempt <= 9; attempt++) {
+    const form = new FormData();
+    form.set(actionName, '');
+    form.set('email', attempt % 2 ? 'employee@example.test' : 'Employee@EXAMPLE.test');
+    form.set('password', 'fixture-only-password');
+    const response = await fetch(site + '/login', { method: 'POST', redirect: 'manual', headers: { Origin: site }, body: form });
+    assert.equal(response.status, 303);
+    const destination = new URL(response.headers.get('location'), site);
+    assert.equal(destination.searchParams.get('status'), attempt === 9 ? 'limited' : 'error');
+  }
+  assert.equal(providerSigninCalls, 8);
+  assert.equal(signinAttempts.size, 1);
+  console.log('PASS TC11 ninth sign-in stopped before Supabase Auth across email case variations');
+
   const dashboard = await call('/dashboard', 'admin');
   assert.equal(dashboard.status, 200);
   const adminMarkup = await dashboard.text();
