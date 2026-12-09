@@ -1,27 +1,12 @@
 import Link from 'next/link';
 import styles from './home.module.css';
-
+export const dynamic = 'force-dynamic';
 export default function Home() {
-  const demo = process.env.SECURESTAFF_DEMO === '1' || (process.env.VERCEL === '1' && !process.env.NEXT_PUBLIC_SUPABASE_URL);
-  return <div className={styles.shell}>
-    <header className={styles.header}>
-      <Link className={styles.brand} href="/">SecureStaff</Link>
-      <Link href={demo ? "/preview" : "/login"}>{demo ? "Open demo" : "Sign in"}</Link>
-    </header>
-    <main className={styles.main}>
-      <div className={styles.intro}>
-        <h1>Manage your team in one secure workspace</h1>
-        <p>Keep employee records, departments, and staff documents organized. Your account role determines what you can access.</p>
-        <div className={styles.actions}>
-          <Link className={styles.primary} href={demo ? "/preview" : "/login"}>{demo ? "Explore the demo" : "Open your workspace"}</Link>
-          {demo ? <span>Fictional records · No account required</span> : <Link href="/register">Create an account</Link>}
-        </div>
-      </div>
-      <div className={styles.capabilities} aria-label="Workspace features">
-        <article><h2>People and departments</h2><p>Find employee records and see how your organization is structured.</p></article>
-        <article><h2>Staff documents</h2><p>Access documents shared with your account. Uploads require a successful malware scan.</p></article>
-        <article><h2>Administration</h2><p>Manage roles and review security events from the administrator workspace.</p></article>
-      </div>
-    </main>
-  </div>;
+ const demo = process.env.SECURESTAFF_DEMO === '1';
+ return <div className={styles.shell}>
+ <header className={styles.header}><Link className={styles.brand} href="/">SecureStaff</Link><nav className={styles.nav} aria-label="Main navigation"><a href="#features">Features</a><a href="#about">About</a>{demo ? <Link href="/preview">Demo workspace</Link> : <><Link href="/login">Sign in</Link><Link href="/register">Create account</Link></>}</nav></header>
+ <main><section className={styles.main}><div className={styles.intro}><p className={styles.eyebrow}>EMPLOYEE MANAGEMENT · SECURE WORKSPACE</p><h1>Manage your people. Protect their information.</h1><p>One workspace for employee records, departments, account permissions and staff documents.</p><div className={styles.actions}>{demo ? <><Link className={styles.primary} href="/preview">Explore demo</Link><span>Fictional records only</span></> : <><Link className={styles.primary} href="/register">Create an account</Link><Link href="/login">Sign in to your workspace</Link></>}</div></div><div className={styles.capabilities}><article><h2>Administrator workspace</h2><p>Manage employees, departments, account roles and security events.</p></article><article><h2>Employee workspace</h2><p>Access your own profile, assigned records and permitted documents.</p></article><article><h2>Protected access</h2><p>Role-based permissions, encrypted salary storage and security event logging.</p></article></div></section>
+ <section id="features" className={styles.section}><h2>Everything in one workspace</h2><div className={styles.features}>{[['Employee records','Search and maintain staff information.'],['Departments','Organize staff by department.'],['Account security','Email verification and role-based access.'],['Documents','Private storage; uploads require malware scanning.'],['Audit trail','Review recorded security events.'],['Personal profile','Manage your own account information.']].map(([title,description])=><article key={title}><h3>{title}</h3><p>{description}</p></article>)}</div></section>
+ <section id="about" className={styles.section}><h2>How SecureStaff works</h2><p>Create an employee account, verify your email and sign in. Administrator privileges are granted separately by an authorized administrator.</p>{!demo && <Link href="/register">Get started</Link>}</section></main>
+ <footer className={styles.footer}><strong>SecureStaff</strong><span>Secure Employee Management System</span><Link href="/">Back to top</Link></footer></div>;
 }

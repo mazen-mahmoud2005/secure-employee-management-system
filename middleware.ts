@@ -1,8 +1,7 @@
 import { NextResponse, type NextRequest } from 'next/server';
 
 export function middleware(request: NextRequest) {
-  const demo = process.env.SECURESTAFF_DEMO === '1'
-    || (process.env.VERCEL === '1' && !process.env.NEXT_PUBLIC_SUPABASE_URL);
+  const demo = process.env.SECURESTAFF_DEMO === '1';
   if (!demo) return NextResponse.next();
 
   const { pathname } = request.nextUrl;
