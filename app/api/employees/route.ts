@@ -1,3 +1,4 @@
+import { isSameOrigin } from '../../../lib/origin';
 import { NextResponse } from 'next/server';
 import { z } from 'zod';
 import { employeeFields } from '../../../lib/employee-fields';
@@ -54,7 +55,7 @@ async function mutate(request: Request, method: 'POST' | 'PATCH' | 'DELETE') {
   try {
     const context = await identity();
     if (!context) return failure(401);
-    if (!context.admin || request.headers.get('origin') !== new URL(request.url).origin) return failure(403);
+    if (!context.admin || !isSameOrigin(request)) return failure(403);
     const body = await readJson(request);
     const employees = privileged().from('employees');
     if (method === 'DELETE') {

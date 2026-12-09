@@ -1,3 +1,4 @@
+import { isSameOrigin } from '../../../lib/origin';
 import { NextResponse } from 'next/server';
 import { z } from 'zod';
 import { identity, privileged } from '../../../lib/privileged';
@@ -23,7 +24,7 @@ async function change(request: Request, method: 'POST' | 'PATCH' | 'DELETE') {
   try {
     const context = await identity();
     if (!context) return fail(401);
-    if (!context.admin || request.headers.get('origin') !== new URL(request.url).origin) return fail(403);
+    if (!context.admin || !isSameOrigin(request)) return fail(403);
     const body = await readJson(request);
     const departments = privileged().from('departments');
     if (method === 'POST') {

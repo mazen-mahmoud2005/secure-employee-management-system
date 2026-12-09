@@ -11,7 +11,7 @@ Initial landing page, authentication actions and RLS-backed read-only dashboard.
 ## Local development
 
 Use Node.js 22 (latest 22.x). Copy `.env.example` to `.env.local`,
-configure the Supabase URL and publishable key, and set the server-only
+configure the Supabase URL and publishable key, set `APP_ORIGIN` to the canonical public URL for deployment, and set the server-only
 secret key and a randomly generated 32-byte hex salary encryption key.
 Keep the encryption key backed up in a secure secret manager.
 

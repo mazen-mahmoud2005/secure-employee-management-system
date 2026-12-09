@@ -1,0 +1,156 @@
+import assert from 'node:assert/strict';
+import { spawn } from 'node:child_process';
+import { createServer } from 'node:http';
+import { createHash } from 'node:crypto';
+import { once } from 'node:events';
+import { setTimeout as delay } from 'node:timers/promises';
+
+const adminId = '1f5adfad-0a80-42c8-9f7b-384cea218cf1';
+const employeeId = 'eef81908-9d17-4c9e-be45-1a204750b7ce';
+const documentId = 'f607caae-8c81-42db-a5cb-0600d04844e2';
+const goodDocument = '%PDF-1.7\nSecureStaff fixture';
+const originalHash = createHash('sha256').update(goodDocument).digest('hex');
+const audits = [];
+let storageReads = 0;
+const employeeWrites = [];
+let storedDocument = goodDocument;
+
+const supabaseFixture = createServer(async (request, response) => {
+  const pathname = new URL(request.url, 'http://localhost').pathname;
+  const admin = request.headers.authorization === 'Bearer local-admin-session';
+  const id = admin ? adminId : employeeId;
+  const json = (status, body) => response.writeHead(status, { 'Content-Type': 'application/json' }).end(JSON.stringify(body));
+  if (pathname === '/auth/v1/user') {
+    if (!admin && request.headers.authorization !== 'Bearer local-employee-session') return json(401, {});
+    return json(200, { id, email: 'fixture@example.test', aud: 'authenticated', app_metadata: {}, user_metadata: {} });
+  }
+  if (pathname === '/rest/v1/profiles') return json(200, { role: admin ? 'admin' : 'employee' });
+  if (pathname === '/rest/v1/rpc/securestaff_take_upload_slot') return json(200, true);
+  if (pathname === '/rest/v1/documents') {
+    return json(200, { id: documentId, scan_status: 'clean', storage_key: 'fictional/file', sha256: originalHash });
+  }
+  if (pathname === '/rest/v1/employees' && request.method === 'POST') {
+    const chunks = [];
+    for await (const chunk of request) chunks.push(chunk);
+    employeeWrites.push(JSON.parse(Buffer.concat(chunks)));
+    return json(201, [{ id: employeeId }]);
+  }
+  if (pathname === '/rest/v1/security_logs' && request.method === 'POST') {
+    const chunks = [];
+    for await (const chunk of request) chunks.push(chunk);
+    audits.push(JSON.parse(Buffer.concat(chunks)));
+    return json(201, {});
+  }
+  if (pathname.startsWith('/storage/v1/object/')) {
+    storageReads++;
+    return response.writeHead(200, { 'Content-Type': 'application/pdf' }).end(storedDocument);
+  }
+  return json(404, {});
+});
+
+supabaseFixture.listen(0, '127.0.0.1');
+await once(supabaseFixture, 'listening');
+const port = Number(process.env.AUTH_SMOKE_PORT || 3101);
+const site = 'http://127.0.0.1:' + port;
+const child = spawn(process.execPath, ['node_modules/next/dist/bin/next', 'start', '--hostname', '127.0.0.1', '--port', String(port)], {
+  env: {
+    ...process.env,
+    NEXT_PUBLIC_SUPABASE_URL: 'http://127.0.0.1:' + supabaseFixture.address().port,
+    NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: 'fixture-key',
+    SUPABASE_SECRET_KEY: 'fixture-service-key',
+    APP_ORIGIN: '',
+    MALWARE_SCANNER_URL: '',
+    MALWARE_SCANNER_TOKEN: '',
+    SALARY_ENCRYPTION_KEY: '1a'.repeat(32),
+  },
+  stdio: ['ignore', 'ignore', 'inherit'],
+});
+const exited = once(child, 'exit');
+
+function call(path, role, body, json = false, origin = site) {
+  // Both session values are issued by the loopback fixture and have no hosted credentials.
+  const session = Buffer.from(JSON.stringify({
+    access_token: 'local-' + role + '-session',
+    refresh_token: 'local-refresh-session',
+    expires_at: Math.floor(Date.now() / 1000) + 3600,
+    user: { id: role === 'admin' ? adminId : employeeId },
+  })).toString('base64url');
+  const headers = { Origin: origin, Cookie: 'sb-127-auth-token=base64-' + session };
+  if (json) headers['Content-Type'] = 'application/json';
+  return fetch(site + path, { method: body === undefined ? 'GET' : 'POST', headers, body });
+}
+
+try {
+  let ready = false;
+  for (let attempt = 0; attempt < 30; attempt++) {
+    const response = await fetch(site + '/').catch(() => null);
+    if (response?.ok) { ready = true; break; }
+    await delay(200);
+  }
+  assert.ok(ready, 'Next.js production build did not start');
+  const record = { full_name: 'Fictional Employee', position: 'Staff', department_id: null, salary: 1250 };
+  const variants = [
+    ['TC02', { salary: -1 }, 400],
+    ['TC03', { full_name: '   ' }, 400],
+    ['TC04', { full_name: 'A'.repeat(101) }, 400],
+    ['TC05', { full_name: 'A'.repeat(16 * 1024) }, 413],
+    ['TC06', { salary: 10_000_001 }, 400],
+  ];
+  for (const [name, change, expected] of variants) {
+    const response = await call('/api/employees', 'admin', JSON.stringify({ ...record, ...change }), true);
+    assert.equal(response.status, expected, name);
+    console.log('PASS', name, 'employee API returned', expected, 'for invalid input');
+  }
+  const denied = await call('/api/employees', 'employee', JSON.stringify(record), true);
+  assert.equal(denied.status, 403);
+  assert.equal(employeeWrites.length, 0);
+  console.log('PASS TC18 employee received 403 and the fixture received no database writes');
+
+  const foreign = await call('/api/employees', 'admin', JSON.stringify(record), true, 'https://unrelated.example.test');
+  assert.equal(foreign.status, 403);
+  assert.equal(employeeWrites.length, 0);
+  console.log('PASS cross-origin administrative write returned 403');
+
+  const valid = await call('/api/employees', 'admin', JSON.stringify(record), true);
+  assert.equal(valid.status, 201);
+  assert.equal(employeeWrites.length, 1);
+  assert.equal(Object.hasOwn(employeeWrites[0], 'salary'), false);
+  assert.match(employeeWrites[0].salary_ciphertext, /^v1:[0-9a-f]{24}:[0-9a-f]{32}:[0-9a-f]+$/);
+  console.log('PASS TC12 admin-created record sent authenticated ciphertext and omitted plaintext salary');
+
+  const rejectedFiles = [
+    ['TC13', 'sample.exe', 'application/octet-stream', 'MZ fixture', 400],
+    ['TC14', 'sample.pdf', 'application/pdf', new Uint8Array(4 * 1024 * 1024 + 1), 413],
+    ['TC15', 'annual..pdf', 'application/pdf', goodDocument, 400],
+  ];
+  for (const [name, filename, type, contents, expected] of rejectedFiles) {
+    const invalid = new FormData();
+    invalid.set('file', new File([contents], filename, { type }));
+    const response = await call('/api/documents', 'employee', invalid);
+    assert.equal(response.status, expected, name);
+    console.log('PASS', name, 'document API returned', expected, 'for invalid upload');
+  }
+
+  const file = new FormData();
+  file.set('file', new File([goodDocument], 'sample.pdf', { type: 'application/pdf' }));
+  const unavailable = await call('/api/documents', 'employee', file);
+  assert.equal(unavailable.status, 503);
+  assert.equal(storageReads, 0);
+  assert.equal(audits.at(-1)?.event_type, 'malware_scan');
+  assert.equal(audits.at(-1)?.outcome, 'error');
+  console.log('PASS TC21 document API returned 503 and recorded an error when scanner was unavailable');
+
+  const original = await call('/api/documents?id=' + documentId, 'employee');
+  assert.equal(original.status, 200);
+  assert.equal(await original.text(), goodDocument);
+  storedDocument = goodDocument + '\nModified fixture';
+  const modified = await call('/api/documents?id=' + documentId, 'employee');
+  assert.equal(modified.status, 409);
+  assert.equal(audits.at(-1)?.event_type, 'document_integrity');
+  assert.equal(audits.at(-1)?.outcome, 'denied');
+  console.log('PASS TC20 original document downloaded and changed fixture returned 409 with an audit denial');
+} finally {
+  child.kill();
+  await exited;
+  supabaseFixture.close();
+}
