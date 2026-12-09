@@ -1,0 +1,5 @@
+FreshClam verified daily.cvd v28206, 355835 signatures; official database directory had no local fixture signatures.
+PASS ClamAV adapter returned a clean verdict for a benign fixture
+PASS ClamAV adapter returned a negative verdict for the EICAR fixture
+PASS scanner denied a request with an invalid token
+PASS scanner returned HTTP 503 after the daemon stopped

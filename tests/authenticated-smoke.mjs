@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
 import { createServer } from 'node:http';
 import { createHash } from 'node:crypto';
+import { readFile } from 'node:fs/promises';
 import { once } from 'node:events';
 import { setTimeout as delay } from 'node:timers/promises';
 
@@ -9,7 +10,24 @@ const adminId = '1f5adfad-0a80-42c8-9f7b-384cea218cf1';
 const employeeId = 'eef81908-9d17-4c9e-be45-1a204750b7ce';
 const departmentId = 'da7383a4-32cd-490a-8353-b57377fc104a';
 const documentId = 'f607caae-8c81-42db-a5cb-0600d04844e2';
-const goodDocument = '%PDF-1.7\nSecureStaff fixture';
+function emptyPdf() {
+  const entries = [
+    '<< /Type /Catalog /Pages 2 0 R >>',
+    '<< /Type /Pages /Kids [3 0 R] /Count 1 >>',
+    '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 300 200] >>',
+  ];
+  let pdf = '%PDF-1.7\n';
+  const offsets = [];
+  for (const [index, object] of entries.entries()) {
+    offsets.push(pdf.length);
+    pdf += `${index + 1} 0 obj\n${object}\nendobj\n`;
+  }
+  const xref = pdf.length;
+  pdf += 'xref\n0 4\n0000000000 65535 f \n';
+  for (const offset of offsets) pdf += String(offset).padStart(10, '0') + ' 00000 n \n';
+  return pdf + `trailer\n<< /Size 4 /Root 1 0 R >>\nstartxref\n${xref}\n%%EOF\n`;
+}
+const goodDocument = emptyPdf();
 const originalHash = createHash('sha256').update(goodDocument).digest('hex');
 const scannerUrl = process.env.AUTH_SMOKE_SCANNER_URL;
 if (scannerUrl) {
@@ -422,11 +440,13 @@ try {
   assert.equal(audits.at(-1)?.outcome, 'denied');
   console.log('PASS TC20 original document downloaded and changed fixture returned 409 with an audit denial');
   if (scannerUrl) {
-    const deniedDocument = await call('/api/documents', 'employee', pdfUpload('%PDF-1.7\nSecureStaff scanner test marker'));
+    const testPdf = process.env.AUTH_SMOKE_EICAR_PDF;
+    const rejectedContents = testPdf ? await readFile(testPdf) : '%PDF-1.7\nSecureStaff scanner test marker';
+    const deniedDocument = await call('/api/documents', 'employee', pdfUpload(rejectedContents));
     assert.equal(deniedDocument.status, 422);
     assert.equal(storageWrites, 0);
     assert.equal(audits.at(-1)?.event_type, 'malware_scan');
-    console.log('PASS real ClamAV denied the harmless signature fixture over TLS before storage');
+    console.log(testPdf ? 'PASS TC19 scanner rejected the PDF with the EICAR test attachment before storage' : 'PASS real ClamAV denied the harmless signature fixture over TLS before storage');
 
     const uploaded = await call('/api/documents', 'employee', pdfUpload(goodDocument));
     assert.equal(uploaded.status, 201);

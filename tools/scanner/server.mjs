@@ -1,3 +1,8 @@
+import { execFile } from 'node:child_process';
+import { mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { promisify } from 'node:util';
 import { timingSafeEqual } from 'node:crypto';
 import { createServer } from 'node:http';
 import { createConnection } from 'node:net';
@@ -5,11 +10,32 @@ import { createConnection } from 'node:net';
 const maxBytes = 4 * 1024 * 1024;
 const maxConcurrent = 2;
 const timeoutMs = 8_000;
+const scanTimeoutMs = 7_000;
+const run = promisify(execFile);
+
+async function hasNoPdfAttachments(bytes) {
+  if (bytes.subarray(0, 5).toString('ascii') !== '%PDF-') return true;
+  const directory = await mkdtemp(join(tmpdir(), 'securestaff-scan-'));
+  try {
+    const path = join(directory, 'document.pdf');
+    await writeFile(path, bytes, { mode: 0o600 });
+    const { stdout } = await run('pdfdetach', ['-list', path], {
+      timeout: 2500,
+      maxBuffer: 4096,
+      env: { ...process.env, LC_ALL: 'C' },
+    });
+    const firstLine = stdout.split('\n', 1)[0];
+    if (!/^\d+ embedded files?$/.test(firstLine)) throw new Error('Invalid PDF inspection response');
+    return firstLine === '0 embedded files';
+  } finally {
+    await rm(directory, { recursive: true, force: true });
+  }
+}
 
 function scan(bytes) {
   return new Promise((resolve, reject) => {
     const socket = createConnection(clamdAddress);
-    const timer = setTimeout(() => socket.destroy(new Error('Scan timed out')), timeoutMs);
+    const timer = setTimeout(() => socket.destroy(new Error('Scan timed out')), scanTimeoutMs);
     const length = Buffer.alloc(4);
     length.writeUInt32BE(bytes.length);
     let reply = '';
@@ -76,7 +102,8 @@ const server = createServer({ requestTimeout: timeoutMs, headersTimeout: 5_000 }
       chunks.push(chunk);
     }
     if (size !== Number(declared)) return reply(400, {});
-    const clean = await scan(Buffer.concat(chunks, size));
+    const bytes = Buffer.concat(chunks, size);
+    const clean = await scan(bytes) && await hasNoPdfAttachments(bytes);
     return reply(200, { clean });
   } catch {
     return reply(503, {});

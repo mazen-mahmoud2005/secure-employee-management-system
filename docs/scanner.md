@@ -8,7 +8,7 @@ fail closed. File signature checks are an additional control.
 ## ClamAV adapter
 
 Run the included adapter on a machine you already operate. It uses Node.js,
-ClamAV's daemon, and a Unix socket. It can be used locally without a paid
+ClamAV's daemon, Poppler’s `pdfdetach` for inspecting PDF attachments, and a Unix socket. It can be used locally without a paid
 service. A deployed web application requires a reachable HTTPS reverse proxy
 on that machine. The daemon socket and adapter's plain HTTP port should stay
 local to the scanner machine.
@@ -17,7 +17,7 @@ local to the scanner machine.
    the official signature database.
 2. Configure clamd with a Unix socket accessible to the adapter, a
    `StreamMaxLength` of at least 4 MiB, a `MaxScanTime` within the adapter’s
-   eight-second scan deadline, and `AlertExceedsMax yes`. Start
+   seven-second ClamAV scan deadline, and `AlertExceedsMax yes`. Start
    clamd after the signature database is available.
 3. Set `CLAMD_SOCKET` to the socket path and `MALWARE_SCANNER_TOKEN` to a
    randomly generated secret of at least 32 characters. Optionally set
@@ -66,3 +66,21 @@ The fixture must yield a negative verdict before any Storage request.
 The earlier raw EICAR adapter test is separate. Use official signatures for
 production and remove all local fixture signatures. See
 [authenticated lifecycle evidence](evidence/local-scanner-route.txt).
+
+## Official daily signature retest
+
+FreshClam downloaded and verified the official daily database version 28206.
+The second download attempt for the main database failed at the CDN header
+check. With only the official daily signatures loaded, the real adapter
+rejected the raw EICAR file. The first authenticated application run accepted
+a PDF containing the test attachment. After adding bounded PDF attachment
+inspection on the scanner, that same PDF was rejected before storage and the
+clean PDF still completed the file lifecycle. The attachment rejection is an
+explicit document policy; the raw test is the ClamAV signature result.
+
+Install Poppler's `pdfdetach` on the scanner host. PDF inspection failure
+(including a missing tool or encrypted input that cannot be inspected) returns
+a scanner error. Verify that FreshClam successfully installs the full official
+database set before enabling production uploads. See the
+[official daily adapter output](evidence/official-scanner-adapter.txt) and
+[authenticated application retest](evidence/official-scanner-route.txt).
