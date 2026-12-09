@@ -176,7 +176,7 @@ const supabaseFixture = createServer(async (request, response) => {
     }
     if (request.method === 'GET') {
       employeeListQuery = Object.fromEntries(searchParams);
-      const rows = employeeRecord ? [employeeRecord] : [];
+      const rows = employeeRecord && (!searchParams.has('id') || searchParams.get('id') === 'eq.'+employeeRecord.id) && (!searchParams.has('user_id') || searchParams.get('user_id') === 'eq.'+employeeRecord.user_id) ? [employeeRecord] : [];
       const columns = searchParams.get('select').split(',');
       response.setHeader('Content-Range', rows.length ? '0-0/1' : '*/0');
       return json(200, rows.map(row => Object.fromEntries(columns.map(key => [key, row[key]]))));
@@ -325,10 +325,10 @@ try {
   assert.equal(signinAttempts.size, 1);
   console.log('PASS TC11 ninth sign-in stopped before Supabase Auth across email case variations');
 
-  assert.equal(await submit('/login', { email: 'valid-signin@example.test', password }), '/dashboard');
+  assert.equal(await submit('/login', { email: 'valid-signin@example.test', password }), '/employee/dashboard');
   console.log('PASS valid fixture credentials reached the authenticated workspace');
 
-  const dashboard = await call('/dashboard', 'admin');
+  const dashboard = await call('/admin/dashboard', 'admin');
   assert.equal(dashboard.status, 200);
   const adminMarkup = await dashboard.text();
   assert.match(adminMarkup, /Employees by department/);
@@ -336,7 +336,11 @@ try {
   assert.match(adminMarkup, /Research &lt;Operations&gt;/);
   assert.doesNotMatch(adminMarkup, /Research <Operations>/);
   console.log('PASS TC17 dashboard rendered angle brackets in a stored department label as text');
-  const employeeDashboard = await call('/dashboard', 'employee');
+  const employeeDashboard = await call('/employee/dashboard', 'employee');
+  assert.equal(employeeDashboard.status, 200);
+  const forbiddenPortal = await call('/admin/dashboard', 'employee');
+  assert.ok(forbiddenPortal.url.endsWith('/unauthorized'));
+  assert.equal((await call('/api/reports', 'employee')).status,403);
   assert.doesNotMatch(await employeeDashboard.text(), /Employees by department/);
   console.log('PASS dashboard renders authorized department totals only for the administrator');
   const record = { full_name: 'Fictional Employee', position: 'Staff', department_id: null, salary: 1250 };
@@ -409,6 +413,12 @@ try {
   assert.equal(employeeListQuery.offset, '0');
   assert.ok(!Object.hasOwn(records[0], 'salary_ciphertext'));
   assert.equal(employeeRecord.salary_ciphertext, employeeWrites[0].salary_ciphertext);
+  const salaryPath='/api/salary?id='+employeeId;
+  const salaryResponse=await call(salaryPath,'admin');
+  assert.equal(salaryResponse.status,200);
+  assert.equal((await salaryResponse.json()).salary,1250);
+  assert.equal((await call(salaryPath,'employee')).status,404);
+  console.log('PASS salary retrieval and unlinked employee denial');
   assert.equal((await jsonRequest(employeePath, 'admin', 'DELETE', { id: employeeId })).status, 200);
   assert.equal((await jsonRequest(employeePath, 'admin', 'DELETE', { id: employeeId })).status, 404);
   assert.equal((await jsonRequest(deptPath, 'admin', 'DELETE', { id: departmentId })).status, 200);
