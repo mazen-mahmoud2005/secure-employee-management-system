@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { createDecipheriv } from 'node:crypto';
 import { readBody, readJson } from '../lib/request.ts';
 import { encryptSalary } from '../lib/crypto.ts';
 
@@ -53,4 +54,23 @@ test('salary encryption uses fresh IVs and an authenticated tag', () => {
 
 test('salary encryption fails closed when no key is configured', () => {
   assert.throws(() => encryptSalary(1234), /Encryption key unavailable/);
+});
+
+test('TC12 salary ciphertext decrypts using AES-GCM and rejects a modified tag', () => {
+  const key = Buffer.alloc(32, 0x23);
+  process.env.SALARY_ENCRYPTION_KEY = key.toString('hex');
+  try {
+    const [, iv, tag, ciphertext] = encryptSalary(1250).split(':');
+    const decode = authenticationTag => {
+      const decipher = createDecipheriv('aes-256-gcm', key, Buffer.from(iv, 'hex'));
+      decipher.setAuthTag(authenticationTag);
+      return Buffer.concat([decipher.update(Buffer.from(ciphertext, 'hex')), decipher.final()]).toString();
+    };
+    assert.equal(decode(Buffer.from(tag, 'hex')), '1250');
+    const modified = Buffer.from(tag, 'hex');
+    modified[0] ^= 1;
+    assert.throws(() => decode(modified));
+  } finally {
+    delete process.env.SALARY_ENCRYPTION_KEY;
+  }
 });

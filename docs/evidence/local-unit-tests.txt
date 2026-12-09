@@ -3,25 +3,46 @@ npm warn Unknown env config "http-proxy". This will stop working in the next maj
 > securestaff@0.1.0 test
 > node --experimental-strip-types --test tests/*.test.mjs
 
-(node:322) [MODULE_TYPELESS_PACKAGE_JSON] Warning: Module type of file:///workspace/scratch/b1d789c0c48b/SecureStaff/lib/request.ts is not specified and it doesn't parse as CommonJS.
+(node:27) [MODULE_TYPELESS_PACKAGE_JSON] Warning: Module type of file:///workspace/scratch/b1d789c0c48b/SecureStaff/lib/document-upload.ts is not specified and it doesn't parse as CommonJS.
 Reparsing as ES module because module syntax was detected. This incurs a performance overhead.
 To eliminate this warning, add "type": "module" to /workspace/scratch/b1d789c0c48b/SecureStaff/package.json.
 (Use `node --trace-warnings ...` to show where the warning was created)
-✔ accepts a bounded JSON request (5.681262ms)
-✔ rejects malformed JSON (0.786241ms)
-✔ rejects invalid UTF-8 (0.437187ms)
-✔ rejects an unsupported media type (0.324998ms)
-✔ rejects a declared oversize body before reading (0.441493ms)
-✔ enforces the byte limit even when no size is advertised (0.47917ms)
-✔ accepts a body exactly at the limit (0.362073ms)
-✔ rejects an invalid content length (0.300652ms)
-✔ salary encryption uses fresh IVs and an authenticated tag (1.081625ms)
-✔ salary encryption fails closed when no key is configured (0.29285ms)
-ℹ tests 10
+✔ accepts a PDF with matching name, content type and signature (11.208574ms)
+✔ TC13 rejects an executable file type before scanning (2.662572ms)
+✔ rejects a mismatched document signature (1.990685ms)
+✔ TC14 rejects a file one byte over 4 MiB with status 413 (33.937714ms)
+✔ rejects more than one file under the upload field (2.089734ms)
+✔ TC15 rejects a PDF filename containing a dot-dot sequence (3.395031ms)
+(node:28) [MODULE_TYPELESS_PACKAGE_JSON] Warning: Module type of file:///workspace/scratch/b1d789c0c48b/SecureStaff/lib/credentials.ts is not specified and it doesn't parse as CommonJS.
+Reparsing as ES module because module syntax was detected. This incurs a performance overhead.
+To eliminate this warning, add "type": "module" to /workspace/scratch/b1d789c0c48b/SecureStaff/package.json.
+(Use `node --trace-warnings ...` to show where the warning was created)
+✔ TC01 registration rejects a malformed email (2.433475ms)
+✔ TC02 rejects a negative salary (0.949528ms)
+✔ TC03 rejects a whitespace-only employee name (0.213643ms)
+✔ TC04 rejects a 101-character employee name (0.174043ms)
+✔ TC05 rejects a JSON body over 16 KiB (5.819252ms)
+✔ TC06 rejects a salary above the supported maximum (0.227234ms)
+(node:29) [MODULE_TYPELESS_PACKAGE_JSON] Warning: Module type of file:///workspace/scratch/b1d789c0c48b/SecureStaff/lib/request.ts is not specified and it doesn't parse as CommonJS.
+Reparsing as ES module because module syntax was detected. This incurs a performance overhead.
+To eliminate this warning, add "type": "module" to /workspace/scratch/b1d789c0c48b/SecureStaff/package.json.
+(Use `node --trace-warnings ...` to show where the warning was created)
+✔ accepts a bounded JSON request (5.793624ms)
+✔ rejects malformed JSON (0.840132ms)
+✔ rejects invalid UTF-8 (0.500839ms)
+✔ rejects an unsupported media type (1.389094ms)
+✔ rejects a declared oversize body before reading (0.533748ms)
+✔ enforces the byte limit even when no size is advertised (0.63408ms)
+✔ accepts a body exactly at the limit (0.569082ms)
+✔ rejects an invalid content length (0.402469ms)
+✔ salary encryption uses fresh IVs and an authenticated tag (1.411637ms)
+✔ salary encryption fails closed when no key is configured (0.357592ms)
+✔ TC12 salary ciphertext decrypts using AES-GCM and rejects a modified tag (0.657065ms)
+ℹ tests 23
 ℹ suites 0
-ℹ pass 10
+ℹ pass 23
 ℹ fail 0
 ℹ cancelled 0
 ℹ skipped 0
 ℹ todo 0
-ℹ duration_ms 138.815734
+ℹ duration_ms 206.766653

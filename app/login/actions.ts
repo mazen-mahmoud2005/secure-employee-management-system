@@ -1,20 +1,11 @@
 'use server';
 
-import { z } from 'zod';
+import { emailSchema, passwordSchema, parseCredentials } from '../../lib/credentials';
 import { redirect } from 'next/navigation';
 import { supabase } from '../../lib/supabase';
 
-const emailSchema = z.string().trim().email().max(254);
-const passwordSchema = z.string().min(12).max(72)
-  .refine(password => new TextEncoder().encode(password).length <= 72);
-const credentials = z.object({ email: emailSchema, password: passwordSchema });
-
-function parse(form: FormData) {
-  return credentials.safeParse({ email: form.get('email'), password: form.get('password') });
-}
-
 export async function login(form: FormData) {
-  const values = parse(form);
+  const values = parseCredentials(form);
   if (!values.success) redirect('/login?status=error');
   const client = await supabase();
   const { error } = await client.auth.signInWithPassword(values.data);
@@ -23,7 +14,7 @@ export async function login(form: FormData) {
 }
 
 export async function register(form: FormData) {
-  const values = parse(form);
+  const values = parseCredentials(form);
   if (!values.success) redirect('/register?status=error');
   const client = await supabase();
   const { error } = await client.auth.signUp(values.data);

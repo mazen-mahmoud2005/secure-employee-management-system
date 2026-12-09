@@ -1,2 +1,50 @@
-# Malware scanner contract
-The server sends raw file bytes to MALWARE_SCANNER_URL using a bearer token. The trusted scanner must return JSON {"clean":true} only after a successful malware scan. All missing configuration, timeouts and non-success responses fail closed. A real scanner must be provisioned and tested; no scanner is currently configured. File signature checks alone are not malware detection. Never use a mock clean verdict in production.
+# Malware scanner
+
+SecureStaff sends raw document bytes to `MALWARE_SCANNER_URL` over HTTPS with
+a bearer token. It requires an explicit clean result before storing an upload.
+Missing configuration, timeouts and malformed or unavailable scanner responses
+fail closed. File signature checks are an additional control.
+
+## ClamAV adapter
+
+Run the included adapter on a machine you already operate. It uses Node.js,
+ClamAV's daemon, and a Unix socket. It can be used locally without a paid
+service. A deployed web application requires a reachable HTTPS reverse proxy
+on that machine. The daemon socket and adapter's plain HTTP port should stay
+local to the scanner machine.
+
+1. Install a supported ClamAV release and use FreshClam to install and update
+   the official signature database.
+2. Configure clamd with a Unix socket accessible to the adapter, a
+   `StreamMaxLength` of at least 4 MiB, a `MaxScanTime` within the adapter’s
+   eight-second scan deadline, and `AlertExceedsMax yes`. Start
+   clamd after the signature database is available.
+3. Set `CLAMD_SOCKET` to the socket path and `MALWARE_SCANNER_TOKEN` to a
+   randomly generated secret of at least 32 characters. Optionally set
+   `SCANNER_PORT` (default `3311`). Run `node tools/scanner/server.mjs`.
+   For environments where Unix sockets are unavailable, configure clamd with
+   `TCPAddr 127.0.0.1` and set `CLAMD_LOOPBACK_PORT` to its local port. The
+   adapter always uses loopback for TCP. Do not publish the clamd port.
+4. For deployment, forward HTTPS POST requests for `/scan` to the adapter
+   and set the application’s scanner URL and token as server-only secrets.
+   Set the proxy upload limit to 4 MiB and keep its timeout above the adapter
+   scan timeout. Maintain the engine and signature updates.
+
+The adapter accepts one raw file of at most 4 MiB per request and runs at most
+two scans concurrently. It returns HTTP 200 with a boolean `clean` verdict
+for an explicit clamd result and HTTP 503 for scanner errors.
+
+See the [ClamAV service guide](https://docs.clamav.net/manual/Usage/Services.html)
+and [signature management guide](https://docs.clamav.net/manual/Usage/SignatureManagement.html).
+
+## Local verification
+
+ClamAV 1.4.6 ran over loopback against the official 68-byte EICAR test file.
+The ClamAV CDN returned HTTP 503 in the test environment, so the daemon
+loaded a local hash signature for that fixture only. This verifies the
+engine-to-adapter path and the fail-closed behavior. Production requires
+FreshClam-managed official signatures. See [the execution evidence](evidence/local-clamav.txt).
+
+With a configured daemon and adapter, repeat the integration check with
+`node tests/scanner-smoke.mjs http://127.0.0.1:3311 /path/to/eicar.com.txt`.
+Set the adapter's test token through the environment.

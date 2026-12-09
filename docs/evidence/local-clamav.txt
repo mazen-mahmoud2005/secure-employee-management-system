@@ -1,0 +1,5 @@
+ClamAV 1.4.6, local EICAR fixture signature only; official CDN returned HTTP 503.
+PASS ClamAV adapter returned a clean verdict for a benign fixture
+PASS ClamAV adapter returned a negative verdict for the EICAR fixture
+PASS scanner denied a request with an invalid token
+PASS scanner returned HTTP 503 after the daemon stopped

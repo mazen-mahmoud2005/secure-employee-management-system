@@ -1,16 +1,10 @@
 import { NextResponse } from 'next/server';
 import { z } from 'zod';
+import { employeeFields } from '../../../lib/employee-fields';
 import { encryptSalary } from '../../../lib/crypto';
 import { identity, privileged } from '../../../lib/privileged';
 import { readJson, RequestError } from '../../../lib/request';
 
-const fields = z.strictObject({
-  full_name: z.string().trim().min(1).max(100),
-  position: z.string().trim().min(1).max(100),
-  department_id: z.uuid().nullable(),
-  salary: z.number().min(0).max(10_000_000).optional(),
-  user_id: z.uuid().nullable().optional(),
-});
 const identifier = z.strictObject({ id: z.uuid() });
 const listing = z.strictObject({
   page: z.coerce.number().int().min(0).max(999),
@@ -70,7 +64,7 @@ async function mutate(request: Request, method: 'POST' | 'PATCH' | 'DELETE') {
       return data ? NextResponse.json({ ok: true }) : failure(404);
     }
 
-    const values = method === 'PATCH' ? fields.extend(identifier.shape).parse(body) : fields.parse(body);
+    const values = method === 'PATCH' ? employeeFields.extend(identifier.shape).parse(body) : employeeFields.parse(body);
     const { salary, ...inputs } = values;
     const { id, ...record } = 'id' in inputs ? inputs : { ...inputs, id: undefined };
     if (method === 'POST' && salary === undefined) return failure(400);
