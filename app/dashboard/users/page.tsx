@@ -1,3 +1,4 @@
+import Subpage from '../subpage';
 import Link from 'next/link';
 import { redirect } from 'next/navigation';
 import { identity, privileged } from '../../../lib/privileged';
@@ -9,7 +10,7 @@ export default async function Users() {
   if (!context.admin) redirect('/unauthorized');
   const { data, error } = await privileged().from('profiles')
     .select('user_id,display_name,role').order('display_name').order('user_id').limit(100);
-  return <main>
+  return <Subpage admin={context.admin} title="Users and roles" description="Review accounts and manage authorized access."><main>
     <Link href="/dashboard">Back to dashboard</Link>
     <h1>Users and roles</h1>
     <section>
@@ -24,5 +25,5 @@ export default async function Users() {
           </tr>)}</tbody>
         </table></div>}
     </section>
-  </main>;
+  </main></Subpage>;
 }

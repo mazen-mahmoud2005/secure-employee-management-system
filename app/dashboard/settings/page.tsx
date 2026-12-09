@@ -1,3 +1,4 @@
+import Subpage from '../subpage';
 import Link from 'next/link';
 import { redirect } from 'next/navigation';
 import { identity } from '../../../lib/privileged';
@@ -5,7 +6,7 @@ import { identity } from '../../../lib/privileged';
 export default async function AccountSettings() {
   const context = await identity();
   if (!context) redirect('/login');
-  return <main>
+  return <Subpage admin={context.admin} title="Account settings" description="Manage your account information and password."><main>
     <Link href="/dashboard">Back to dashboard</Link>
     <h1>Account settings</h1>
     <section>
@@ -15,5 +16,5 @@ export default async function AccountSettings() {
       </dl>
       <Link href="/reset-password">Change password</Link>
     </section>
-  </main>;
+  </main></Subpage>;
 }

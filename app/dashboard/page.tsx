@@ -1,7 +1,7 @@
 import { redirect } from 'next/navigation';
 import { supabase } from '../../lib/supabase';
 import Portal from './portal';
-import '../preview/preview.css';
+import './workspace.css';
 
 export const dynamic = 'force-dynamic';
 
