@@ -51,3 +51,14 @@ end;
 $$;
 revoke all on function public.securestaff_take_upload_slot(uuid) from public, anon, authenticated;
 grant execute on function public.securestaff_take_upload_slot(uuid) to service_role;
+create function public.securestaff_department_totals()
+returns table(department_id uuid, department_name text, employee_count bigint)
+language sql stable security invoker set search_path = '' as $$
+  select e.department_id, coalesce(d.name, 'Unassigned'), count(*)
+  from public.employees e
+  left join public.departments d on d.id = e.department_id
+  group by e.department_id, d.name
+  order by count(*) desc, coalesce(d.name, 'Unassigned'), e.department_id;
+$$;
+revoke all on function public.securestaff_department_totals() from public, anon, authenticated;
+grant execute on function public.securestaff_department_totals() to authenticated;

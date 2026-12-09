@@ -1,3 +1,20 @@
-import {redirect} from 'next/navigation';import {supabase} from '../../lib/supabase';import Portal from './portal';import '../preview/preview.css';
-export const dynamic='force-dynamic';
-export default async function Dashboard(){const s=await supabase();const {data:{user}}=await s.auth.getUser();if(!user)redirect('/login');const {data:p}=await s.from('profiles').select('display_name,role').eq('user_id',user.id).single();if(!p)redirect('/login?status=error');return <Portal admin={p.role==='admin'} name={p.display_name||user.email||'Employee'}/>}
+import { redirect } from 'next/navigation';
+import { supabase } from '../../lib/supabase';
+import Portal from './portal';
+import '../preview/preview.css';
+
+export const dynamic = 'force-dynamic';
+
+export default async function Dashboard() {
+  const client = await supabase();
+  const { data: { user } } = await client.auth.getUser();
+  if (!user) redirect('/login');
+
+  const { data: profile } = await client.from('profiles').select('display_name,role').eq('user_id', user.id).single();
+  if (!profile) redirect('/login?status=error');
+
+  const admin = profile.role === 'admin';
+  const { data, error } = admin ? await client.rpc('securestaff_department_totals') : { data: null, error: null };
+
+  return <Portal admin={admin} name={profile.display_name || user.email || 'Employee'} departmentTotals={error ? null : data} />;
+}

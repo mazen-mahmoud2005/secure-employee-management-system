@@ -100,3 +100,7 @@ scanner secrets. Deploy only after the required security and functional tests
 pass, then run a lightweight smoke test. The employee workspace uses server-side name search, department filtering,
 name sorting, and ten-record pages. Scanner provisioning, authenticated
 integration evidence, and production sign-off remain open.
+
+The administrator dashboard reads department counts through
+`securestaff_department_totals`. The function runs under the caller’s database
+permissions and RLS. The chart reports counts rather than employee identifiers.

@@ -36,7 +36,7 @@ and [audit evidence](evidence/local-dependency-audit.txt).
 
 ## Open release checks
 
-- Apply the follow-up migration with the application release, then verify
+- Verify hosted Auth and
   authenticated role changes and employee association end to end.
 - Configure and verify email delivery and recovery, including application templates.
 - Provision a trusted malware scanner and confirm both clean-file acceptance
@@ -59,3 +59,25 @@ the upload quota. The [SQL assertions](../tests/database-assertions.sql) verifie
 the restricted function grants, five available slots for a fictional account,
 rejection of its sixth attempt, and quota reset after advancing the stored
 window. End-to-end HTTP throttling still needs an authenticated test session.
+
+## Hosted hardening and dashboard verification
+
+Supabase recorded migration `20261209134602_server_managed_records`. The migration
+restricts direct record writes, adds the upload quota and role functions, and gives
+authenticated roles a department aggregate that runs under their existing RLS.
+The pre- and post-apply queries both observed four departments and no employee or
+profile records. In a separate rollback-only transaction, a fictional employee
+could count one record while a fictional admin could count both fixture records.
+Anonymous users had no execute grant. The security advisor reported one
+informational finding for the private upload quota table, where access is
+intentionally limited to the server-side function and no RLS policy grants access.
+
+The Next.js production build rendered department data for an administrator and
+omitted the chart for an employee in [HTTP fixture tests](evidence/local-authenticated-smoke.txt).
+Desktop, tablet and mobile screenshots were captured using the same fictional
+fixture. Each viewport passed the chart assertion, width check and initial
+keyboard navigation check.
+
+- [Desktop](evidence/dashboard-desktop.png)
+- [Tablet](evidence/dashboard-tablet.png)
+- [Mobile](evidence/dashboard-mobile.png)

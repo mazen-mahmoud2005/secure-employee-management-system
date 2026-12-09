@@ -1,3 +1,4 @@
+PASS dashboard renders authorized department totals only for the administrator
 PASS TC02 employee API returned 400 for invalid input
 PASS TC03 employee API returned 400 for invalid input
 PASS TC04 employee API returned 400 for invalid input
@@ -11,3 +12,6 @@ PASS TC14 document API returned 413 for invalid upload
 PASS TC15 document API returned 400 for invalid upload
 PASS TC21 document API returned 503 and recorded an error when scanner was unavailable
 PASS TC20 original document downloaded and changed fixture returned 409 with an audit denial
+PASS desktop dashboard viewport, department chart and keyboard navigation
+PASS tablet dashboard viewport, department chart and keyboard navigation
+PASS mobile dashboard viewport, department chart and keyboard navigation

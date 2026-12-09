@@ -24,7 +24,13 @@ const supabaseFixture = createServer(async (request, response) => {
     if (!admin && request.headers.authorization !== 'Bearer local-employee-session') return json(401, {});
     return json(200, { id, email: 'fixture@example.test', aud: 'authenticated', app_metadata: {}, user_metadata: {} });
   }
-  if (pathname === '/rest/v1/profiles') return json(200, { role: admin ? 'admin' : 'employee' });
+  if (pathname === '/rest/v1/profiles') return json(200, { role: admin ? 'admin' : 'employee', display_name: 'Fictional User' });
+  if (pathname === '/rest/v1/rpc/securestaff_department_totals') {
+    return json(200, [{ department_id: null, department_name: 'Unassigned', employee_count: 2 }]);
+  }
+  if (pathname === '/rest/v1/departments') return json(200, []);
+  if (pathname === '/rest/v1/employees' && request.method === 'GET') return json(200, []);
+
   if (pathname === '/rest/v1/rpc/securestaff_take_upload_slot') return json(200, true);
   if (pathname === '/rest/v1/documents') {
     return json(200, { id: documentId, scan_status: 'clean', storage_key: 'fictional/file', sha256: originalHash });
@@ -67,7 +73,7 @@ const child = spawn(process.execPath, ['node_modules/next/dist/bin/next', 'start
 });
 const exited = once(child, 'exit');
 
-function call(path, role, body, json = false, origin = site) {
+function call(path, role, body, json = false, origin = site, returnedHeaders) {
   // Both session values are issued by the loopback fixture and have no hosted credentials.
   const session = Buffer.from(JSON.stringify({
     access_token: 'local-' + role + '-session',
@@ -76,6 +82,7 @@ function call(path, role, body, json = false, origin = site) {
     user: { id: role === 'admin' ? adminId : employeeId },
   })).toString('base64url');
   const headers = { Origin: origin, Cookie: 'sb-127-auth-token=base64-' + session };
+  returnedHeaders?.set('cookie', headers.Cookie);
   if (json) headers['Content-Type'] = 'application/json';
   return fetch(site + path, { method: body === undefined ? 'GET' : 'POST', headers, body });
 }
@@ -88,6 +95,14 @@ try {
     await delay(200);
   }
   assert.ok(ready, 'Next.js production build did not start');
+  const dashboard = await call('/dashboard', 'admin');
+  assert.equal(dashboard.status, 200);
+  const adminMarkup = await dashboard.text();
+  assert.match(adminMarkup, /Employees by department/);
+  assert.match(adminMarkup, /<meter[^>]+value="2"/);
+  const employeeDashboard = await call('/dashboard', 'employee');
+  assert.doesNotMatch(await employeeDashboard.text(), /Employees by department/);
+  console.log('PASS dashboard renders authorized department totals only for the administrator');
   const record = { full_name: 'Fictional Employee', position: 'Staff', department_id: null, salary: 1250 };
   const variants = [
     ['TC02', { salary: -1 }, 400],
@@ -149,6 +164,12 @@ try {
   assert.equal(audits.at(-1)?.event_type, 'document_integrity');
   assert.equal(audits.at(-1)?.outcome, 'denied');
   console.log('PASS TC20 original document downloaded and changed fixture returned 409 with an audit denial');
+  if (process.env.AUTH_SMOKE_BROWSER_SCRIPT) {
+    const { default: checkBrowser } = await import(process.env.AUTH_SMOKE_BROWSER_SCRIPT);
+    const authHeaders = new Headers();
+    await call('/dashboard', 'admin', undefined, false, site, authHeaders);
+    await checkBrowser(site, authHeaders.get('cookie'));
+  }
 } finally {
   child.kill();
   await exited;
