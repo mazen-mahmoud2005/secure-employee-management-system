@@ -1,3 +1,4 @@
+import { scannerSettings } from '../../../lib/scanner-settings';
 import { isSameOrigin } from '../../../lib/origin';
 import { readDocumentUpload } from '../../../lib/document-upload';
 import {readBody, RequestError} from '../../../lib/request';
@@ -28,13 +29,12 @@ export async function POST(request: Request) {
     }
 
     const { contents, name, type } = await readDocumentUpload(request);
-    const scanner = process.env.MALWARE_SCANNER_URL;
-    const token = process.env.MALWARE_SCANNER_TOKEN;
-    const url = scanner ? URL.parse(scanner) : null;
-    if (!url || url.protocol !== 'https:' || url.username || url.password || !token) {
+    const scanner = scannerSettings();
+    if (!scanner) {
       await audit(actor, 'malware_scan', 'error');
       return fail(503);
     }
+    const { url, token } = scanner;
     const response = await fetch(url, {
       method: 'POST',
       headers: { Authorization: 'Bearer ' + token, 'Content-Type': 'application/octet-stream' },

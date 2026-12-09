@@ -64,3 +64,18 @@ fictional Admin and Employee workspaces. The demo blocks live Auth, dashboard,
 and API routes. The demo accepts no passwords or files, and its in-memory
 changes reset when the page reloads. Production employee records, email
 delivery, private Storage and malware scanning remain independent release checks.
+
+## Authenticated deployment
+
+An authenticated deployment uses the same Supabase project with
+`SECURESTAFF_DEMO=0`, an HTTPS `APP_ORIGIN`, the publishable key and the
+server-only `SUPABASE_SECRET_KEY`, `SALARY_ENCRYPTION_KEY` and
+`AUTH_RATE_LIMIT_KEY`. Save the three server-only credentials as sensitive
+production environment variables. Keep the salary key stable once records
+exist. Configure the canonical Vercel origin in Supabase Auth and use both
+token-hash email templates above before testing the email links.
+
+If the private malware scanner is unconfigured, the document page omits its
+upload form and the API rejects uploads. Existing clean document reads and
+ownership checks remain available. Uploads require a configured HTTPS scanner
+and a successful scan verdict for each file.

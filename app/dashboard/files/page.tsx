@@ -1,2 +1,3 @@
+import {scannerSettings} from '../../../lib/scanner-settings';
 import {redirect} from 'next/navigation';import {identity} from '../../../lib/privileged';import {Documents} from '../documents';import Link from 'next/link';import '../../preview/preview.css';
-export const dynamic='force-dynamic';export default async function Files(){const c=await identity();if(!c)redirect('/login');return <div className="ss"><main><Link href="/dashboard">Back to dashboard</Link><h1>Document center</h1><Documents/>{c.admin&&<Link href="/dashboard/security">View security logs</Link>}</main></div>}
+export const dynamic='force-dynamic';export default async function Files(){const c=await identity();if(!c)redirect('/login');return <div className="ss"><main><Link href="/dashboard">Back to dashboard</Link><h1>Document center</h1><Documents uploadsAvailable={scannerSettings() !== null}/>{c.admin&&<Link href="/dashboard/security">View security logs</Link>}</main></div>}

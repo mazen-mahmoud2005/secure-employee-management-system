@@ -473,6 +473,14 @@ try {
   assert.ok(logEvents.some(event => event.event_type === 'document_rejected' && event.actor_id === employeeId));
   for (const event of audits) assert.deepEqual(Object.keys(event).sort(), ['actor_id', 'event_type', 'outcome']);
   console.log('PASS audited events contain only actor, type and outcome; the log API denies employee access');
+  if (!scannerUrl) {
+    const documentPage = await call('/dashboard/files', 'employee');
+    assert.equal(documentPage.status, 200);
+    const markup = await documentPage.text();
+    assert.match(markup, /New uploads are temporarily unavailable/);
+    assert.doesNotMatch(markup, /type="file"/);
+    console.log('PASS document workspace hides the upload form when a scanner is unavailable');
+  }
   const profilePath = '/api/profile';
   assert.equal((await jsonRequest(profilePath, 'employee', 'PATCH', { display_name: 'Fictional Updated Staff' })).status, 200);
   const profile = await (await call(profilePath, 'employee')).json();
