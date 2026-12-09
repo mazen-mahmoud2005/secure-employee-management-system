@@ -1,0 +1,2 @@
+import {createCipheriv,randomBytes} from 'node:crypto';
+export function encryptSalary(salary:number){const raw=process.env.SALARY_ENCRYPTION_KEY;if(!raw||!/^[a-fA-F0-9]{64}$/.test(raw))throw new Error('Encryption key unavailable');const iv=randomBytes(12);const cipher=createCipheriv('aes-256-gcm',Buffer.from(raw,'hex'),iv);const encrypted=Buffer.concat([cipher.update(String(salary),'utf8'),cipher.final()]);return ['v1',iv.toString('hex'),cipher.getAuthTag().toString('hex'),encrypted.toString('hex')].join(':')}

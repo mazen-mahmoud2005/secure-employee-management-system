@@ -1,0 +1,2 @@
+# Backend development
+Employee CRUD API: GET, POST, PATCH, DELETE /api/employees. GET is RLS-scoped; mutations require admin and same-origin requests. Salary writes require a server-only 32-byte hexadecimal key (generate locally with openssl rand -hex 32). Never commit it. Profile GET is authenticated. These endpoints are not yet integrated into the preview. Direct database write grants need further hardening before production. File scanning, audit logging, salary read/decryption, session refresh and remaining endpoints are pending.

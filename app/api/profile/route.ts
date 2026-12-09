@@ -1,0 +1,2 @@
+import {NextResponse as N} from 'next/server';import {supabase} from '../../../lib/supabase';
+export async function GET(){const s=await supabase();const {data:{user}}=await s.auth.getUser();if(!user)return N.json({error:'Unauthorized'},{status:401});const {data,error}=await s.from('profiles').select('display_name,role').eq('user_id',user.id).single();return error?N.json({error:'Unavailable'},{status:500}):N.json(data)}
