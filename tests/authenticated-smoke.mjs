@@ -7,6 +7,7 @@ import { setTimeout as delay } from 'node:timers/promises';
 
 const adminId = '1f5adfad-0a80-42c8-9f7b-384cea218cf1';
 const employeeId = 'eef81908-9d17-4c9e-be45-1a204750b7ce';
+const departmentId = 'da7383a4-32cd-490a-8353-b57377fc104a';
 const documentId = 'f607caae-8c81-42db-a5cb-0600d04844e2';
 const goodDocument = '%PDF-1.7\nSecureStaff fixture';
 const originalHash = createHash('sha256').update(goodDocument).digest('hex');
@@ -28,6 +29,9 @@ let verifications = 0;
 let recoveryCalls = 0;
 const signinAttempts = new Map();
 const employeeWrites = [];
+let employeeRecord;
+let employeeListQuery;
+let departmentRecord;
 let storedDocument = goodDocument;
 
 async function body(request) {
@@ -37,7 +41,7 @@ async function body(request) {
 }
 
 const supabaseFixture = createServer(async (request, response) => {
-  const pathname = new URL(request.url, 'http://localhost').pathname;
+  const { pathname, searchParams } = new URL(request.url, 'http://localhost');
   const admin = request.headers.authorization === 'Bearer local-admin-session';
   const id = admin ? adminId : employeeId;
   const json = (status, body) => response.writeHead(status, { 'Content-Type': 'application/json' }).end(JSON.stringify(body));
@@ -89,10 +93,21 @@ const supabaseFixture = createServer(async (request, response) => {
   }
   if (pathname === '/rest/v1/profiles') return json(200, { role: admin ? 'admin' : 'employee', display_name: 'Fictional User' });
   if (pathname === '/rest/v1/rpc/securestaff_department_totals') {
-    return json(200, [{ department_id: null, department_name: 'Unassigned', employee_count: 2 }]);
+    return json(200, [{ department_id: null, department_name: 'Research <Operations>', employee_count: 2 }]);
   }
-  if (pathname === '/rest/v1/departments') return json(200, []);
-  if (pathname === '/rest/v1/employees' && request.method === 'GET') return json(200, []);
+  if (pathname === '/rest/v1/departments') {
+    if (request.method === 'GET') return json(200, departmentRecord ? [departmentRecord] : []);
+    if (request.method === 'POST') {
+      departmentRecord = { ...JSON.parse(await body(request)), id: departmentId };
+      return json(201, {});
+    }
+    if (!departmentRecord || searchParams.get('id') !== 'eq.' + departmentId) {
+      return json(406, { code: 'PGRST116', details: 'The result contains 0 rows' });
+    }
+    if (request.method === 'PATCH') Object.assign(departmentRecord, JSON.parse(await body(request)));
+    if (request.method === 'DELETE') departmentRecord = undefined;
+    return json(200, { id: departmentId });
+  }
 
   if (pathname === '/rest/v1/rpc/securestaff_take_upload_slot') return json(200, true);
   if (pathname === '/rest/v1/documents') {
@@ -111,11 +126,26 @@ const supabaseFixture = createServer(async (request, response) => {
     if (!document) return json(406, { code: 'PGRST116' });
     return json(200, document);
   }
-  if (pathname === '/rest/v1/employees' && request.method === 'POST') {
-    const chunks = [];
-    for await (const chunk of request) chunks.push(chunk);
-    employeeWrites.push(JSON.parse(Buffer.concat(chunks)));
-    return json(201, [{ id: employeeId }]);
+  if (pathname === '/rest/v1/employees') {
+    if (request.method === 'POST') {
+      const values = JSON.parse(await body(request));
+      employeeWrites.push(values);
+      employeeRecord = { ...values, id: employeeId };
+      return json(201, { id: employeeId });
+    }
+    if (request.method === 'GET') {
+      employeeListQuery = Object.fromEntries(searchParams);
+      const rows = employeeRecord ? [employeeRecord] : [];
+      const columns = searchParams.get('select').split(',');
+      response.setHeader('Content-Range', rows.length ? '0-0/1' : '*/0');
+      return json(200, rows.map(row => Object.fromEntries(columns.map(key => [key, row[key]]))));
+    }
+    if (!employeeRecord || searchParams.get('id') !== 'eq.' + employeeId) {
+      return json(406, { code: 'PGRST116', details: 'The result contains 0 rows' });
+    }
+    if (request.method === 'PATCH') Object.assign(employeeRecord, JSON.parse(await body(request)));
+    if (request.method === 'DELETE') employeeRecord = undefined;
+    return json(200, { id: employeeId });
   }
   if (pathname === '/rest/v1/security_logs' && request.method === 'GET') {
     return json(200, audits.map((event, index) => ({ ...event, id: String(index), created_at: '2026-01-01T12:00:00Z' })));
@@ -262,6 +292,9 @@ try {
   const adminMarkup = await dashboard.text();
   assert.match(adminMarkup, /Employees by department/);
   assert.match(adminMarkup, /<meter[^>]+value="2"/);
+  assert.match(adminMarkup, /Research &lt;Operations&gt;/);
+  assert.doesNotMatch(adminMarkup, /Research <Operations>/);
+  console.log('PASS TC17 dashboard rendered angle brackets in a stored department label as text');
   const employeeDashboard = await call('/dashboard', 'employee');
   assert.doesNotMatch(await employeeDashboard.text(), /Employees by department/);
   console.log('PASS dashboard renders authorized department totals only for the administrator');
@@ -307,6 +340,39 @@ try {
     assert.equal(response.status, expected, name);
     console.log('PASS', name, 'document API returned', expected, 'for invalid upload');
   }
+
+  const jsonRequest = (path, role, method, data) =>
+    call(path, role, JSON.stringify(data), true, site, undefined, method);
+  const deptPath = '/api/departments';
+  assert.equal((await jsonRequest(deptPath, 'employee', 'POST', { name: 'Training' })).status, 403);
+  assert.equal((await jsonRequest(deptPath, 'admin', 'POST', { name: 'Training' })).status, 201);
+  assert.deepEqual(await (await call(deptPath, 'admin')).json(), [{ id: departmentId, name: 'Training' }]);
+  assert.equal((await jsonRequest(deptPath, 'admin', 'PATCH', { id: departmentId, name: 'Learning' })).status, 200);
+  assert.equal((await (await call(deptPath, 'employee')).json())[0].name, 'Learning');
+
+  const employeePath = '/api/employees';
+  const patched = await jsonRequest(employeePath, 'admin', 'PATCH', {
+    id: employeeId, full_name: 'Fictional Employee', position: 'Supervisor', department_id: departmentId,
+  });
+  assert.equal(patched.status, 200);
+  const listing = await call(employeePath + '?page=0&department=' + departmentId + '&q=Fictional&order=descending', 'admin');
+  assert.equal(listing.status, 200);
+  const { records, total } = await listing.json();
+  assert.equal(total, 1);
+  assert.equal(records[0].position, 'Supervisor');
+  assert.equal(records[0].department_id, departmentId);
+  assert.equal(employeeListQuery.department_id, 'eq.' + departmentId);
+  assert.equal(employeeListQuery.full_name, 'ilike.%Fictional%');
+  assert.match(employeeListQuery.order, /^full_name\.desc/);
+  assert.equal(employeeListQuery.limit, '10');
+  assert.equal(employeeListQuery.offset, '0');
+  assert.ok(!Object.hasOwn(records[0], 'salary_ciphertext'));
+  assert.equal(employeeRecord.salary_ciphertext, employeeWrites[0].salary_ciphertext);
+  assert.equal((await jsonRequest(employeePath, 'admin', 'DELETE', { id: employeeId })).status, 200);
+  assert.equal((await jsonRequest(employeePath, 'admin', 'DELETE', { id: employeeId })).status, 404);
+  assert.equal((await jsonRequest(deptPath, 'admin', 'DELETE', { id: departmentId })).status, 200);
+  assert.deepEqual(await (await call(deptPath, 'admin')).json(), []);
+  console.log('PASS employee and department CRUD, search and pagination parameters, salary preservation, and repeated-delete response');
 
   function pdfUpload(contents) {
     const file = new FormData();

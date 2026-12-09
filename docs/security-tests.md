@@ -19,7 +19,7 @@ Actual results are pending unless linked to executed evidence. No screenshot has
 | TC14 | L07 | Oversized file | 413 | Upload validator returned status 413 one byte over 4 MiB | HTTP fixture pass | [HTTP evidence](evidence/local-authenticated-smoke.txt) | Retest against hosted Supabase |
 | TC15 | L07 | Filename with dot-dot | Reject | Upload validator rejected a PDF name containing dot-dot | HTTP fixture pass | [HTTP evidence](evidence/local-authenticated-smoke.txt) | Retest against hosted Supabase |
 | TC16 | L08 | SQL injection login | Reject | Not run | Pending | None | Assess after execution |
-| TC17 | L08 | Stored XSS | Rendered as text | Not run | Pending | None | Assess after execution |
+| TC17 | L08 | Stored text rendering | Rendered as text | A fictional stored department label containing angle brackets was escaped in the dashboard HTML | Scoped rendering pass | [HTTP evidence](evidence/local-records-smoke.txt) | Broader rendering review remains open |
 | TC18 | L08 | Employee admin mutation | 403 | Employee write returned 403 and no database request | HTTP fixture pass | [HTTP evidence](evidence/local-authenticated-smoke.txt) | Retest against hosted Supabase |
 | TC19 | L09 | EICAR test file | Reject | ClamAV adapter returned clean=false with the local EICAR signature | Adapter pass | [ClamAV output](evidence/local-clamav.txt) | Retest on authenticated route |
 | TC20 | L09 | Tampered document | 409 | Original fixture downloaded and modified fixture returned 409 with audit denial | HTTP fixture pass | [HTTP evidence](evidence/local-authenticated-smoke.txt) | Retest against hosted Supabase |

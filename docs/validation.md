@@ -142,3 +142,18 @@ fixture returned 422 before any storage write. The default HTTP test
 separately verified that an unavailable scanner returns 503. Hosted signed-in
 Storage tests and official-signature production operation remain pending.
 [Execution evidence](evidence/local-scanner-route.txt)
+
+## Employee and department lifecycle
+
+The application HTTP fixture verified department creation, editing, listing and
+deletion, employee editing and deletion, preservation of encrypted salary when
+the salary field is omitted, and a 404 on repeated deletion. It also checked
+that salary ciphertext is omitted from list responses and that angle brackets
+in a stored department name are emitted as text in the admin dashboard.
+The fixture now mirrors PostgREST's object and zero-row response shapes for
+single-row mutations. See [execution output](evidence/local-records-smoke.txt).
+
+A [rollback-only SQL test](../tests/record-database-assertions.sql) ran on hosted
+Supabase under the service role. It confirmed actual employee and department
+create, update, and delete behavior, and verified that a department referenced
+by an employee cannot be deleted. All test data was fictional and rolled back.
