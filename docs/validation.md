@@ -132,3 +132,13 @@ and [mobile capture](evidence/landing-mobile.png).
 Chromium also loaded and refreshed the administrator audit table with fictional
 records. See the [audit dashboard capture](evidence/audit-dashboard.png) and
 [execution trace](evidence/local-audit-dashboard.txt).
+
+The hosted `employee-documents` bucket is private, has a 4 MiB object cap,
+and allows PDF, PNG and JPEG only. No client policies were listed for
+`storage.objects`. The local HTTPS application test used a real ClamAV daemon
+with a controlled signature. A clean file traversed the authenticated API
+from upload through download and deletion using loopback Storage. The negative
+fixture returned 422 before any storage write. The default HTTP test
+separately verified that an unavailable scanner returns 503. Hosted signed-in
+Storage tests and official-signature production operation remain pending.
+[Execution evidence](evidence/local-scanner-route.txt)

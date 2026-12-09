@@ -48,3 +48,21 @@ FreshClam-managed official signatures. See [the execution evidence](evidence/loc
 With a configured daemon and adapter, repeat the integration check with
 `node tests/scanner-smoke.mjs http://127.0.0.1:3311 /path/to/eicar.com.txt`.
 Set the adapter's test token through the environment.
+
+## Authenticated file lifecycle check
+
+The optional application test runs against a real scanner and a loopback
+Supabase substitute. Use a TLS proxy bound to 127.0.0.1, the scanner adapter,
+and a local CA trusted through `NODE_EXTRA_CA_CERTS`. Set
+`AUTH_SMOKE_SCANNER_URL` to the proxy's HTTPS scan URL and
+`AUTH_SMOKE_SCANNER_TOKEN` to its local test token. Run the production build
+and then `node tests/authenticated-smoke.mjs`. Test mode accepts only a
+loopback HTTPS scanner URL.
+
+For the negative path, configure only the test daemon with a hash signature
+for the harmless UTF-8 fixture `%PDF-1.7\nSecureStaff scanner test marker`
+(where `\n` is one line feed and no final newline is present).
+The fixture must yield a negative verdict before any Storage request.
+The earlier raw EICAR adapter test is separate. Use official signatures for
+production and remove all local fixture signatures. See
+[authenticated lifecycle evidence](evidence/local-scanner-route.txt).

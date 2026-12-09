@@ -10,8 +10,18 @@ const employeeId = 'eef81908-9d17-4c9e-be45-1a204750b7ce';
 const documentId = 'f607caae-8c81-42db-a5cb-0600d04844e2';
 const goodDocument = '%PDF-1.7\nSecureStaff fixture';
 const originalHash = createHash('sha256').update(goodDocument).digest('hex');
+const scannerUrl = process.env.AUTH_SMOKE_SCANNER_URL;
+if (scannerUrl) {
+  const endpoint = new URL(scannerUrl);
+  assert.equal(endpoint.protocol, 'https:');
+  assert.equal(endpoint.hostname, '127.0.0.1');
+  assert.ok(process.env.AUTH_SMOKE_SCANNER_TOKEN);
+}
+let document = { id: documentId, owner_id: employeeId, scan_status: 'clean', storage_key: 'fictional/file', sha256: originalHash };
 const audits = [];
 let storageReads = 0;
+let storageWrites = 0;
+let storageDeletes = 0;
 let providerSigninCalls = 0;
 let signups = 0;
 let verifications = 0;
@@ -19,6 +29,12 @@ let recoveryCalls = 0;
 const signinAttempts = new Map();
 const employeeWrites = [];
 let storedDocument = goodDocument;
+
+async function body(request) {
+  const chunks = [];
+  for await (const chunk of request) chunks.push(chunk);
+  return Buffer.concat(chunks);
+}
 
 const supabaseFixture = createServer(async (request, response) => {
   const pathname = new URL(request.url, 'http://localhost').pathname;
@@ -80,7 +96,20 @@ const supabaseFixture = createServer(async (request, response) => {
 
   if (pathname === '/rest/v1/rpc/securestaff_take_upload_slot') return json(200, true);
   if (pathname === '/rest/v1/documents') {
-    return json(200, { id: documentId, scan_status: 'clean', storage_key: 'fictional/file', sha256: originalHash });
+    if (request.method === 'POST') {
+      document = { id: documentId, ...JSON.parse(await body(request)) };
+      return json(201, {});
+    }
+    if (request.method === 'PATCH') {
+      Object.assign(document, JSON.parse(await body(request)));
+      return json(204);
+    }
+    if (request.method === 'DELETE') {
+      document = null;
+      return json(204);
+    }
+    if (!document) return json(406, { code: 'PGRST116' });
+    return json(200, document);
   }
   if (pathname === '/rest/v1/employees' && request.method === 'POST') {
     const chunks = [];
@@ -98,6 +127,17 @@ const supabaseFixture = createServer(async (request, response) => {
     return json(201, {});
   }
   if (pathname.startsWith('/storage/v1/object/')) {
+    if (request.method === 'POST') {
+      storageWrites++;
+      storedDocument = await body(request);
+      return json(200, { Key: pathname.split('/object/')[1] });
+    }
+    if (request.method === 'DELETE') {
+      storageDeletes++;
+      assert.deepEqual(JSON.parse(await body(request)).prefixes, [document.storage_key]);
+      storedDocument = null;
+      return json(200, []);
+    }
     storageReads++;
     return response.writeHead(200, { 'Content-Type': 'application/pdf' }).end(storedDocument);
   }
@@ -116,15 +156,15 @@ const child = spawn(process.execPath, ['node_modules/next/dist/bin/next', 'start
     SUPABASE_SECRET_KEY: 'fixture-service-key',
     APP_ORIGIN: '',
     AUTH_RATE_LIMIT_KEY: '22'.repeat(32),
-    MALWARE_SCANNER_URL: '',
-    MALWARE_SCANNER_TOKEN: '',
+    MALWARE_SCANNER_URL: scannerUrl ?? '',
+    MALWARE_SCANNER_TOKEN: process.env.AUTH_SMOKE_SCANNER_TOKEN ?? '',
     SALARY_ENCRYPTION_KEY: '1a'.repeat(32),
   },
   stdio: ['ignore', 'ignore', 'inherit'],
 });
 const exited = once(child, 'exit');
 
-function call(path, role, body, json = false, origin = site, returnedHeaders) {
+function call(path, role, body, json = false, origin = site, returnedHeaders, method) {
   // Both session values are issued by the loopback fixture and have no hosted credentials.
   const session = Buffer.from(JSON.stringify({
     access_token: 'local-' + role + '-session',
@@ -135,7 +175,7 @@ function call(path, role, body, json = false, origin = site, returnedHeaders) {
   const headers = { Origin: origin, Cookie: 'sb-127-auth-token=base64-' + session };
   returnedHeaders?.set('cookie', headers.Cookie);
   if (json) headers['Content-Type'] = 'application/json';
-  return fetch(site + path, { method: body === undefined ? 'GET' : 'POST', headers, body });
+  return fetch(site + path, { method: method ?? (body === undefined ? 'GET' : 'POST'), headers, body });
 }
 
 try {
@@ -268,14 +308,20 @@ try {
     console.log('PASS', name, 'document API returned', expected, 'for invalid upload');
   }
 
-  const file = new FormData();
-  file.set('file', new File([goodDocument], 'sample.pdf', { type: 'application/pdf' }));
-  const unavailable = await call('/api/documents', 'employee', file);
-  assert.equal(unavailable.status, 503);
-  assert.equal(storageReads, 0);
-  assert.equal(audits.at(-1)?.event_type, 'malware_scan');
-  assert.equal(audits.at(-1)?.outcome, 'error');
-  console.log('PASS TC21 document API returned 503 and recorded an error when scanner was unavailable');
+  function pdfUpload(contents) {
+    const file = new FormData();
+    file.set('file', new File([contents], 'sample.pdf', { type: 'application/pdf' }));
+    return file;
+  }
+  if (!scannerUrl) {
+    const file = pdfUpload(goodDocument);
+    const unavailable = await call('/api/documents', 'employee', file);
+    assert.equal(unavailable.status, 503);
+    assert.equal(storageReads, 0);
+    assert.equal(audits.at(-1)?.event_type, 'malware_scan');
+    assert.equal(audits.at(-1)?.outcome, 'error');
+    console.log('PASS TC21 document API returned 503 and recorded an error when scanner was unavailable');
+  }
 
   const original = await call('/api/documents?id=' + documentId, 'employee');
   assert.equal(original.status, 200);
@@ -286,6 +332,26 @@ try {
   assert.equal(audits.at(-1)?.event_type, 'document_integrity');
   assert.equal(audits.at(-1)?.outcome, 'denied');
   console.log('PASS TC20 original document downloaded and changed fixture returned 409 with an audit denial');
+  if (scannerUrl) {
+    const deniedDocument = await call('/api/documents', 'employee', pdfUpload('%PDF-1.7\nSecureStaff scanner test marker'));
+    assert.equal(deniedDocument.status, 422);
+    assert.equal(storageWrites, 0);
+    assert.equal(audits.at(-1)?.event_type, 'malware_scan');
+    console.log('PASS real ClamAV denied the harmless signature fixture over TLS before storage');
+
+    const uploaded = await call('/api/documents', 'employee', pdfUpload(goodDocument));
+    assert.equal(uploaded.status, 201);
+    assert.equal(storageWrites, 1);
+    assert.match(document.storage_key, new RegExp('^' + employeeId + '/[0-9a-f-]{36}$'));
+    assert.equal(document.sha256, originalHash);
+    assert.equal((await call('/api/documents?id=' + documentId, 'employee')).status, 200);
+    const deleted = await call('/api/documents?id=' + documentId, 'employee', undefined, false, site, undefined, 'DELETE');
+    assert.equal(deleted.status, 204);
+    assert.equal(storageDeletes, 1);
+    assert.equal(document, null);
+    assert.equal((await call('/api/documents?id=' + documentId, 'employee')).status, 404);
+    console.log('PASS real ClamAV accepted the clean fixture; the API uploaded, downloaded and deleted it using loopback Storage');
+  }
   const adminLog = await call('/api/security-logs', 'admin');
   assert.equal(adminLog.status, 200);
   const employeeLog = await call('/api/security-logs', 'employee');
