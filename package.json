@@ -1,0 +1,25 @@
+{
+  "name": "securestaff",
+  "version": "0.1.0",
+  "private": true,
+  "scripts": {
+    "dev": "next dev",
+    "build": "next build",
+    "start": "next start",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "next": "15.5.12",
+    "react": "19.1.4",
+    "react-dom": "19.1.4",
+    "@supabase/supabase-js": "2.89.0",
+    "@supabase/ssr": "0.8.0",
+    "zod": "3.25.76"
+  },
+  "devDependencies": {
+    "typescript": "5.9.3",
+    "@types/node": "22.15.30",
+    "@types/react": "19.1.8",
+    "@types/react-dom": "19.1.6"
+  }
+}

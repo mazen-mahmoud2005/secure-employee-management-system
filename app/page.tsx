@@ -1,0 +1,2 @@
+import Link from 'next/link';
+export default function Home(){return <main><header><strong>SECURESTAFF / EMPLOYEE PORTAL</strong><Link href="/login">Sign in</Link></header><section><small>SECURITY-FIRST WORKSPACE</small><h1>Manage people.<br/>Protect information.</h1><p>Employee records, role-based access and a secure document workspace.</p><Link href="/login">Access your workspace</Link></section><small>Development build · Security validation pending</small></main>}
