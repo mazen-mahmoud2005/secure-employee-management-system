@@ -1,0 +1,1 @@
+import Workspace from './workspace';import './preview.css';export default function Preview(){return <Workspace/>}

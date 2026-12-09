@@ -1,0 +1,2 @@
+# Frontend preview
+Run npm install and npm run dev, then open /preview. The preview uses fictional in-memory data and explicit demo roles. No real credentials should be entered. It does not authorize users or scan files. Refresh resets state. Backend integration, build verification, accessibility review and browser testing are pending. The existing /login and /dashboard remain separate initial integration scaffolds.
