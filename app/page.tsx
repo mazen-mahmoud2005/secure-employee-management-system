@@ -2,18 +2,19 @@ import Link from 'next/link';
 import styles from './home.module.css';
 
 export default function Home() {
+  const demo = process.env.SECURESTAFF_DEMO === '1' || (process.env.VERCEL === '1' && !process.env.NEXT_PUBLIC_SUPABASE_URL);
   return <div className={styles.shell}>
     <header className={styles.header}>
       <Link className={styles.brand} href="/">SecureStaff</Link>
-      <Link href="/login">Sign in</Link>
+      <Link href={demo ? "/preview" : "/login"}>{demo ? "Open demo" : "Sign in"}</Link>
     </header>
     <main className={styles.main}>
       <div className={styles.intro}>
         <h1>Manage your team in one secure workspace</h1>
         <p>Keep employee records, departments, and staff documents organized. Your account role determines what you can access.</p>
         <div className={styles.actions}>
-          <Link className={styles.primary} href="/login">Open your workspace</Link>
-          <Link href="/register">Create an account</Link>
+          <Link className={styles.primary} href={demo ? "/preview" : "/login"}>{demo ? "Explore the demo" : "Open your workspace"}</Link>
+          {demo ? <span>Fictional records · No account required</span> : <Link href="/register">Create an account</Link>}
         </div>
       </div>
       <div className={styles.capabilities} aria-label="Workspace features">

@@ -55,3 +55,12 @@ design, data flow, API, control mapping, and administrator tasks.
 Set `AUTH_RATE_LIMIT_KEY` to a separate random 32-byte hexadecimal value to enable sign-in. The application admits eight attempts per normalized email in each five-minute window. Supabase Auth provider limits apply separately to its public Auth endpoints.
 
 Confirmation and recovery links open a Continue page. Email previews can open the link without consuming the token. Only the same-origin form submission verifies it.
+
+## Public design demonstration
+
+Set `SECURESTAFF_DEMO=1` on the Vercel review project. Leave Supabase and
+scanner credentials unset there. The landing page links to the interactive
+fictional Admin and Employee workspaces. The demo blocks live Auth, dashboard,
+and API routes. The demo accepts no passwords or files, and its in-memory
+changes reset when the page reloads. Production employee records, email
+delivery, private Storage and malware scanning remain independent release checks.

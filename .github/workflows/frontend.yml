@@ -37,3 +37,16 @@ jobs:
           node tests/smoke.mjs
       - name: Run authenticated HTTP checks against a loopback fixture
         run: node tests/authenticated-smoke.mjs
+      - name: Verify public demo isolation
+        env:
+          SECURESTAFF_DEMO: '1'
+          SMOKE_URL: http://127.0.0.1:3103
+        run: |
+          node node_modules/next/dist/bin/next start --hostname 127.0.0.1 --port 3103 &
+          server_pid=$!
+          trap 'kill "$server_pid" 2>/dev/null || true' EXIT
+          for attempt in {1..20}; do
+            if curl -fsS http://127.0.0.1:3103/ >/dev/null 2>&1; then break; fi
+            sleep 1
+          done
+          node tests/demo-smoke.mjs
